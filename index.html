@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TV-guiden</title>
+<meta name="description" content="TV-program for norske og svenske kanaler i 14 dager, med stjernemerking.">
+<meta name="theme-color" content="#0e1424">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* ---------- Farger og grunnoppsett ---------- */
+:root{
+  color-scheme:dark;
+  --bg:#0b1020; --bg2:#121a2e; --kort:#172138; --kort2:#1e2a46; --linje:#2a3757;
+  --tekst:#eef1f8; --demp:#9aa6c2; --gull:#ffc83d; --gullbg:#3a2f10;
+  --rod:#ff5d6c; --gronn:#3ccf8e; --blaa:#5aa9ff; --lilla:#b48cff;
+  --radius:16px;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--tekst)}
+body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom));
+  background:radial-gradient(1200px 500px at 80% -100px,#22305a 0,transparent 70%),radial-gradient(900px 400px at -10% 0,#2a1d4d 0,transparent 70%),var(--bg);background-attachment:fixed}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--blaa)}
+.skjult{display:none!important}
+
+/* ---------- Topp ---------- */
+header{position:sticky;top:0;z-index:20;background:rgba(11,16,32,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--linje)}
+.topp{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:21px;letter-spacing:.2px}
+.logo i{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#ff7a59,#ffc83d);font-style:normal;font-size:19px;box-shadow:0 4px 16px #ff7a5955}
+.klokke{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700;font-size:18px;color:var(--demp)}
+.ikonknapp{width:44px;height:44px;border-radius:12px;border:1px solid var(--linje);background:var(--kort);display:grid;place-items:center;font-size:20px}
+.ikonknapp:hover{background:var(--kort2)}
+
+/* ---------- Faner nederst ---------- */
+nav.faner{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(14,20,36,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--linje);padding-bottom:env(safe-area-inset-bottom)}
+nav.faner .rad{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav.faner button{background:none;border:0;padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--demp);font-size:12px;font-weight:600;position:relative}
+nav.faner button b{font-size:22px;line-height:1.1;filter:grayscale(.6);opacity:.8}
+nav.faner button.aktiv{color:var(--tekst)}
+nav.faner button.aktiv b{filter:none;opacity:1;transform:translateY(-1px)}
+nav.faner button.aktiv::after{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 4px 4px;background:var(--gull)}
+.prikk{position:absolute;top:4px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--rod);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
+
+main{max-width:1280px;margin:0 auto;padding:14px 16px 24px}
+h2{font-size:22px;margin:18px 0 10px;font-weight:800}
+h2 small{font-size:14px;font-weight:600;color:var(--demp);margin-left:6px}
+.lead{color:var(--demp);margin:0 0 12px}
+
+/* ---------- Brikker (dager, kategorier, kanaler) ---------- */
+.brikker{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:thin;scroll-snap-type:x proximity}
+.brikker button{flex:none;scroll-snap-align:start;border:1px solid var(--linje);background:var(--kort);border-radius:999px;padding:9px 15px;font-weight:600;font-size:15px;white-space:nowrap;min-height:42px}
+.brikker button small{display:block;font-size:11px;font-weight:600;color:var(--demp);line-height:1}
+.brikker button.valgt{background:var(--tekst);color:var(--bg);border-color:var(--tekst)}
+.brikker button.valgt small{color:#4a5470}
+.dagbrikke{text-align:center;line-height:1.15;padding:7px 14px!important}
+
+/* ---------- Kanalmerke ---------- */
+.kanal{display:inline-flex;align-items:center;justify-content:center;min-width:58px;height:26px;padding:0 8px;border-radius:7px;font-weight:800;font-size:13px;letter-spacing:.3px;color:#fff;background:var(--kc,#445);box-shadow:inset 0 -2px 0 #0003;white-space:nowrap}
+
+/* ---------- Kveldens tips ---------- */
+.tips{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 12px;scroll-snap-type:x mandatory}
+.tips article{flex:none;width:min(78vw,300px);scroll-snap-align:start;border-radius:var(--radius);overflow:hidden;background:var(--kort);border:1px solid var(--linje);cursor:pointer;position:relative}
+.tips .bilde{aspect-ratio:16/9;background:linear-gradient(135deg,var(--kc,#334),#0b1020);position:relative}
+.tips .bilde img{width:100%;height:100%;object-fit:cover;display:block}
+.tips .bilde .kanal{position:absolute;left:10px;top:10px}
+.tips .bilde .merke{position:absolute;right:10px;top:10px}
+.tips .info{padding:10px 12px 12px}
+.tips .info b{display:block;font-size:17px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tips .info span{color:var(--demp);font-size:14px}
+
+/* ---------- Nå og neste ---------- */
+.nagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.nakort{background:linear-gradient(180deg,var(--kort),var(--bg2));border:1px solid var(--linje);border-left:5px solid var(--kc);border-radius:var(--radius);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.nakort .hode{display:flex;align-items:center;gap:8px}
+.nakort .hode .tid{margin-left:auto;color:var(--demp);font-size:14px;font-variant-numeric:tabular-nums}
+.nakort .na{font-weight:750;font-size:18px;line-height:1.25;cursor:pointer}
+.nakort .na:hover{text-decoration:underline}
+.stolpe{height:6px;border-radius:3px;background:#ffffff14;overflow:hidden}
+.stolpe i{display:block;height:100%;background:linear-gradient(90deg,var(--kc),#fff);border-radius:3px}
+.neste{display:flex;gap:8px;font-size:14px;color:var(--demp);cursor:pointer;align-items:baseline}
+.neste b{font-variant-numeric:tabular-nums;color:var(--tekst);font-weight:650;flex:none}
+.neste span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- Programrader ---------- */
+.prog{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 10px;border-radius:12px;cursor:pointer}
+.prog:hover{background:#ffffff0a}
+.prog .kl{font-variant-numeric:tabular-nums;font-weight:700;color:var(--demp);padding-top:1px}
+.prog .tt{font-weight:650;line-height:1.3}
+.prog .ut{font-size:13px;color:var(--demp);line-height:1.35;margin-top:2px}
+.prog.ferdig{opacity:.45}
+.prog.gar{background:linear-gradient(90deg,#ffffff12,transparent);box-shadow:inset 3px 0 0 var(--gull)}
+.prog.gar .kl{color:var(--gull)}
+.prog .stj{font-size:16px}
+
+/* ---------- Kanalkolonner ---------- */
+.kolonner{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity}
+.kolonne{background:var(--bg2);border:1px solid var(--linje);border-radius:var(--radius);overflow:hidden;scroll-snap-align:start}
+.kolonne .kh{position:sticky;top:0;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--kort);border-bottom:3px solid var(--kc);cursor:pointer}
+.kolonne .kh span{font-size:13px;color:var(--demp)}
+.kolonne .liste{padding:4px}
+.kolonne .prog{grid-template-columns:46px minmax(0,1fr) auto;padding:8px}
+.enkel{background:var(--bg2);border:1px solid var(--linje);border-radius:var(--radius);padding:6px}
+.enkel .prog .ut{white-space:normal}
+
+/* ---------- Små merker ---------- */
+.merke{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.3px;padding:2px 7px;border-radius:6px;vertical-align:1px;margin-left:4px;text-transform:uppercase}
+.m-premiere{background:#3ccf8e;color:#06281a}
+.m-ny{background:var(--gull);color:#2b1f00}
+.m-reprise{background:#ffffff1f;color:var(--demp)}
+.m-direkte{background:var(--rod);color:#fff}
+.m-film{background:#5aa9ff26;color:#9ccbff}
+.m-flyttet{background:#ff9f43;color:#2b1600}
+.m-nytt{background:var(--rod);color:#fff}
+
+/* ---------- Kategoriliste og søk ---------- */
+.liste-kort{background:var(--bg2);border:1px solid var(--linje);border-radius:var(--radius);padding:6px}
+.liste-kort .prog{grid-template-columns:52px 64px minmax(0,1fr) auto}
+.tom{color:var(--demp);text-align:center;padding:30px 10px;font-size:16px}
+.sokefelt{width:100%;font-size:18px;padding:14px 18px;border-radius:14px;border:1px solid var(--linje);background:var(--kort);outline:none}
+.sokefelt:focus{border-color:var(--gull)}
+.treff{background:var(--kort);border:1px solid var(--linje);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px}
+.treff h3{margin:0 0 6px;font-size:18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* ---------- Mine programmer ---------- */
+.stjerne{background:linear-gradient(180deg,var(--kort),var(--bg2));border:1px solid var(--linje);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.stjerne.niva2{border-color:#5a4a1a}
+.stjerne .sh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stjerne .sh h3{margin:0;font-size:19px;flex:1 1 auto}
+.niva{display:inline-flex;border:1px solid var(--linje);border-radius:999px;overflow:hidden}
+.niva button{border:0;background:transparent;padding:7px 12px;font-size:14px;font-weight:650;color:var(--demp)}
+.niva button.valgt{background:var(--gullbg);color:var(--gull)}
+.smaa{font-size:13px;color:var(--demp)}
+.knapp{border:1px solid var(--linje);background:var(--kort2);border-radius:10px;padding:8px 12px;font-weight:650;font-size:14px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--tekst);min-height:38px}
+.knapp:hover{background:#26355a}
+.knapp.gull{background:var(--gull);color:#241a00;border-color:var(--gull)}
+.knapp.ok{background:#173a2b;border-color:#2b6b50;color:#8ff0c4}
+.knapp.fare{color:#ffb3ba}
+.knapper{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.sending{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #ffffff10}
+.sending:first-of-type{border-top:0}
+.sending .hva{cursor:pointer}
+.sending .hva b{font-variant-numeric:tabular-nums}
+.info-boks{background:#5aa9ff14;border:1px solid #5aa9ff40;border-radius:14px;padding:12px 14px;color:#cfe4ff;margin-bottom:14px;font-size:15px}
+.info-boks.gull{background:#ffc83d14;border-color:#ffc83d55;color:#ffe7a8}
+
+/* ---------- Detaljvindu ---------- */
+dialog{border:0;padding:0;background:transparent;color:var(--tekst);max-width:640px;width:calc(100% - 20px);max-height:calc(100% - 30px)}
+dialog::backdrop{background:#05081299;backdrop-filter:blur(4px)}
+.ark{background:var(--bg2);border:1px solid var(--linje);border-radius:20px;overflow:hidden;box-shadow:0 30px 80px #000a}
+.ark .bilde{aspect-ratio:16/8;background:linear-gradient(135deg,var(--kc,#334),#0b1020);position:relative}
+.ark .bilde img{width:100%;height:100%;object-fit:cover;display:block}
+.ark .bilde::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,var(--bg2))}
+.ark .lukk{position:absolute;right:12px;top:12px;z-index:2;background:#000a;border:0;width:42px;height:42px;border-radius:50%;font-size:20px}
+.ark .innhold{padding:4px 18px 18px;margin-top:-30px;position:relative;z-index:1}
+.ark h3{margin:6px 0 2px;font-size:24px;line-height:1.2}
+.ark .undertittel{color:var(--demp);margin-bottom:8px}
+.ark .fakta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--demp);margin:8px 0}
+.ark .fakta b{color:var(--tekst)}
+.ark p{margin:8px 0}
+.ark .valg{background:var(--kort);border:1px solid var(--linje);border-radius:14px;padding:12px;margin-top:12px}
+.ark .valg h4{margin:0 0 8px;font-size:15px}
+.ark select{font:inherit;padding:8px;border-radius:10px;background:var(--kort2);color:var(--tekst);border:1px solid var(--linje);max-width:100%}
+
+/* ---------- Innstillinger ---------- */
+.kanalvalg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 14px}
+.kanalvalg label{display:flex;align-items:center;gap:10px;background:var(--kort);border:1px solid var(--linje);border-radius:12px;padding:10px;cursor:pointer}
+.kanalvalg input{width:20px;height:20px;accent-color:var(--gull)}
+.melding{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--tekst);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;z-index:50;box-shadow:0 10px 30px #0008}
+:focus-visible{outline:3px solid var(--gull);outline-offset:2px}
+@media (min-width:900px){
+  nav.faner{top:auto}
+  .tips article{width:300px}
+}
+</style>
+</head>
+<body>
+<header><div class="topp">
+  <div class="logo"><i>📺</i><span>TV-guiden</span></div>
+  <div class="klokke" id="klokke">--:--</div>
+  <button class="ikonknapp" id="innst-knapp" aria-label="Innstillinger">⚙️</button>
+</div></header>
+
+<main id="main"><p class="tom">Henter TV-programmet …</p></main>
+
+<nav class="faner"><div class="rad">
+  <button data-fane="na" class="aktiv"><b>⏱️</b>Nå</button>
+  <button data-fane="kanaler"><b>📺</b>Kanaler</button>
+  <button data-fane="kat"><b>🎭</b>Kategorier</button>
+  <button data-fane="mine"><b>⭐</b>Mine<span class="prikk skjult" id="ny-prikk"></span></button>
+  <button data-fane="sok"><b>🔍</b>Søk</button>
+</div></nav>
+
+<dialog id="vindu"></dialog>
+
+<script>
+"use strict";
+/* =========================================================================
+   TV-guiden
+   Data lages hver natt av hent_tv.py og ligger i data/:
+     data/indeks.json        alle programmer i kort form (søk, stjerner)
+     data/AAAA-MM-DD.json    alle detaljer for én TV-dag (kl. 05–05)
+   Stjerner og valg lagres bare i denne nettleseren (localStorage),
+   så hver person har sine egne.
+   ========================================================================= */
+
+// ---------- Kanalfarger ----------
+const FARGE = {nrk1:"#d63a32",nrk2:"#1f8a7a",nrk3:"#7a4fd6",tv2:"#e0263a",tv3:"#2d6cf0",tvnorge:"#f08a00",
+  fem:"#d6197a",rex:"#5b6478",vox:"#0096c7",svt1:"#16904a",svt2:"#3a8fd9",tv4:"#c8102e"};
+const BILDE = b => b ? "https://imageservice.rikstv.no/hash/" + b : "";
+
+// ---------- Kategorier ----------
+const har = (p, ...g) => (p.g || []).some(x => g.includes(x));
+// RiksTV kaller alle enkeltprogrammer «film». Ekte film: minst 70 min og ikke nyheter, konsert, sport o.l.
+const erFilm = p => p.ty === "F" && (p.e - p.s) >= 70 && !har(p, "Nyheter", "Musikk", "Sport", "Underholdning", "Livsstil") && !/kanalpause/i.test(p.t);
+const KAT = [
+  ["film", "🎬 Film", erFilm],
+  ["serie", "📼 Serier", p => p.ty === "S" && !har(p, "Nyheter", "Sport") && !p.j && !har(p, "Animasjon")],
+  ["krim", "🔎 Krim", p => har(p, "Krim")],
+  ["drama", "🎭 Drama", p => har(p, "Drama")],
+  ["komedie", "😄 Komedie", p => har(p, "Komedie")],
+  ["spenning", "💥 Spenning", p => har(p, "Thriller", "Action", "Eventyr", "Science fiction", "Fantasy", "Skrekk")],
+  ["reality", "🏝️ Reality", p => har(p, "Reality", "Dokusåpe")],
+  ["dok", "🧭 Dokumentar", p => har(p, "Dokumentar", "Fakta")],
+  ["natur", "🌿 Natur", p => har(p, "Natur")],
+  ["sport", "⚽ Sport", p => har(p, "Sport")],
+  ["underholdning", "🎤 Underholdning", p => har(p, "Underholdning")],
+  ["livsstil", "🏡 Livsstil", p => har(p, "Livsstil")],
+  ["romantikk", "❤️ Romantikk", p => har(p, "Romantikk")],
+  ["musikk", "🎵 Musikk", p => har(p, "Musikk")],
+  ["nyheter", "📰 Nyheter", p => har(p, "Nyheter")],
+  ["barn", "🧸 Barn og familie", p => p.j || har(p, "Animasjon", "Familie")]
+];
+
+// ---------- Lagring i nettleseren ----------
+const LAGER = "tvguide.v1";
+const lagret = (() => { try { return JSON.parse(localStorage.getItem(LAGER)) || {}; } catch { return {}; } })();
+const M = Object.assign({stjerner: [], skjult: [], kal: {}, sett: [], land: "alle"}, lagret);
+const lagre = () => localStorage.setItem(LAGER, JSON.stringify(M));
+
+// ---------- Tilstand ----------
+let IDX = null;              // indeks.json
+const DAG = {};              // dagfiler som er hentet
+let fane = "na", valgtDag = null, valgtKanal = "alle", kveld = false, valgtKat = "film", sok = "";
+
+// ---------- Tid (alltid norsk tid) ----------
+const naMin = () => Math.floor(Date.now() / 60000);
+const fmt = (o) => new Intl.DateTimeFormat("nb-NO", Object.assign({timeZone: "Europe/Oslo"}, o));
+const F_KL = fmt({hour: "2-digit", minute: "2-digit"});
+const F_DAG = fmt({weekday: "short", day: "numeric", month: "short"});
+const F_UKEDAG = fmt({weekday: "short"});
+const F_DATO = fmt({day: "numeric", month: "numeric"});
+const F_ISO = fmt({year: "numeric", month: "2-digit", day: "2-digit"});
+const kl = m => F_KL.format(m * 60000);
+const isoDato = ms => { const d = {}; F_ISO.formatToParts(ms).forEach(x => d[x.type] = x.value); return `${d.year}-${d.month}-${d.day}`; };
+const tvDag = m => isoDato((m - 300) * 60000);        // TV-dagen går fra kl. 05
+const idag = () => tvDag(naMin());
+function dagNavn(dag) {
+  const ms = Date.parse(dag + "T12:00:00Z");
+  const i = Math.round((ms - Date.parse(idag() + "T12:00:00Z")) / 864e5);
+  if (i === 0) return "I dag";
+  if (i === 1) return "I morgen";
+  if (i === -1) return "I går";
+  const u = F_UKEDAG.format(ms).replace(".", "");
+  return u.charAt(0).toUpperCase() + u.slice(1);
+}
+function narTekst(m) {
+  const d = isoDato(m * 60000), i = Math.round((Date.parse(d + "T12:00:00Z") - Date.parse(isoDato(Date.now()) + "T12:00:00Z")) / 864e5);
+  const n = i === 0 ? "I dag" : i === 1 ? "I morgen" : dagNavn(d);
+  const dato = F_DATO.format(Date.parse(d + "T12:00:00Z"));
+  return (n === "I dag" || n === "I morgen" ? n.toLowerCase() : n.toLowerCase() + " " + dato) + " kl. " + kl(m);
+}
+
+// ---------- Hjelpere ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const norm = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/ø/g, "o").replace(/æ/g, "ae").replace(/[^a-z0-9]+/g, " ").trim();
+const kanalNavn = k => IDX.kanaler[k]?.navn || k;
+const kanalMerke = k => `<span class="kanal" style="--kc:${FARGE[k] || "#445"}">${esc(kanalNavn(k))}</span>`;
+const synlig = k => !M.skjult.includes(k) && (M.land === "alle" || IDX.kanaler[k]?.land === M.land);
+const kanaler = () => Object.keys(IDX.kanaler).filter(synlig);
+const nokkel = p => p.k + "|" + p.s;
+const seEp = p => p.se && p.se < 1900 ? `S${p.se}` + (p.ep ? ` E${p.ep}` + (p.ea ? `/${p.ea}` : "") : "") : (p.ep ? `Episode ${p.ep}` + (p.ea && p.ea < 400 ? ` av ${p.ea}` : "") : "");
+function melding(t) {
+  const d = document.createElement("div"); d.className = "melding"; d.textContent = t;
+  document.body.append(d); setTimeout(() => d.remove(), 2200);
+}
+
+// ---------- Henting av data ----------
+async function hentJson(url) {
+  const r = await fetch(url, {cache: "no-cache"});
+  if (!r.ok) throw new Error(url + " " + r.status);
+  return r.json();
+}
+async function hentDag(dag) {
+  if (!DAG[dag]) {
+    try { DAG[dag] = await hentJson(`data/${dag}.json`); } catch { DAG[dag] = []; }
+  }
+  return DAG[dag];
+}
+// Finner fullstendig program (med beskrivelse og bilde) ut fra kanal og starttid
+async function fullt(k, s) {
+  const liste = await hentDag(tvDag(s));
+  return liste.find(p => p.k === k && p.s === s) || IDX.programmer.find(p => p.k === k && p.s === s);
+}
+
+// ---------- Stjerner ----------
+// En stjerne husker serienummer (id) og titler, så den treffer på alle kanaler.
+function treffer(p, st) {
+  if (p.id && st.ider.includes(String(p.id))) return true;
+  const t = norm(p.t);
+  if (st.titler.includes(t)) return true;
+  if (p.o && st.titler.includes(norm(p.o))) return true;
+  return false;
+}
+const stjerneFor = p => M.stjerner.find(st => treffer(p, st));
+function sendinger(st, fraNa = true) {
+  const na = naMin();
+  return IDX.programmer.filter(p => treffer(p, st) && (!fraNa || p.e > na)).sort((a, b) => a.s - b.s);
+}
+function lagStjerne(p, niva) {
+  const st = {id: "s" + Date.now().toString(36), navn: p.t, ider: p.id ? [String(p.id)] : [], titler: [norm(p.t)], niva, lagt: Date.now(), maxSe: 0};
+  if (p.o) st.titler.push(norm(p.o));
+  // Høyeste sesong som allerede står på programmet; en høyere sesong senere blir «Ny sesong»
+  st.maxSe = Math.max(0, ...IDX.programmer.filter(x => treffer(x, st) && x.se && x.se < 1900).map(x => x.se));
+  M.stjerner.push(st);
+  // Alt som står på programmet nå regnes som sett
+  sendinger(st, false).forEach(x => { if (!M.sett.includes(nokkel(x))) M.sett.push(nokkel(x)); });
+  lagre();
+  return st;
+}
+function slaSammen(p, st) {
+  if (p.id && !st.ider.includes(String(p.id))) st.ider.push(String(p.id));
+  const t = norm(p.t);
+  if (!st.titler.includes(t)) st.titler.push(t);
+  if (p.o && !st.titler.includes(norm(p.o))) st.titler.push(norm(p.o));
+  lagre();
+}
+// Merker for et program (premiere, ny sesong, reprise, direkte, film)
+function merker(p, st) {
+  const m = [];
+  if (p.dl) m.push(`<span class="merke m-direkte">Direkte</span>`);
+  if (st && p.se && p.se < 1900 && p.se > (st.maxSe || 0)) m.push(`<span class="merke m-ny">Ny sesong</span>`);
+  if (p.ep === 1 && !p.rp && p.ty === "S") m.push(`<span class="merke m-premiere">${p.se && p.se > 1 && p.se < 1900 ? "Sesongstart" : "Premiere"}</span>`);
+  if (p.rp) m.push(`<span class="merke m-reprise">Reprise</span>`);
+  if (erFilm(p)) m.push(`<span class="merke m-film">Film</span>`);
+  return m.join("");
+}
+function nyeFunn() {
+  const na = naMin(), ut = [];
+  for (const st of M.stjerner) for (const p of sendinger(st)) if (!M.sett.includes(nokkel(p)) && p.e > na) ut.push(p);
+  return ut;
+}
+function oppdaterPrikk() {
+  const n = nyeFunn().length, e = $("#ny-prikk");
+  e.textContent = n; e.classList.toggle("skjult", !n);
+}
+
+// ---------- Kalender ----------
+const kalNokkel = p => `${p.k}|${norm(p.t)}|${p.se || ""}|${p.ep || ""}|${norm(p.n || "")}`;
+const gTid = m => new Date(m * 60000).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+function googleLenke(p) {
+  const tittel = p.t + (seEp(p) ? ` (${seEp(p)})` : "") + " – " + kanalNavn(p.k);
+  const tekst = (p.n ? p.n + "\n" : "") + (p.d || "") + "\n\nFra TV-guiden: https://enurpriv.github.io/tvguide/";
+  const q = new URLSearchParams({action: "TEMPLATE", text: tittel, dates: gTid(p.s) + "/" + gTid(p.e), details: tekst, location: kanalNavn(p.k)});
+  return "https://calendar.google.com/calendar/render?" + q;
+}
+function iKalender(p) { const x = M.kal[kalNokkel(p)]; return x && x.includes(p.s); }
+function merkKalender(p) {
+  const n = kalNokkel(p); M.kal[n] = M.kal[n] || [];
+  if (!M.kal[n].includes(p.s)) M.kal[n].push(p.s);
+  lagre();
+}
+// Finner sendinger du har lagt i kalenderen som er flyttet eller borte
+function kalenderAvvik() {
+  const na = naMin(), siste = Math.max(...IDX.programmer.map(p => p.s)), ut = [];
+  for (const [n, tider] of Object.entries(M.kal)) {
+    for (const s of tider) {
+      if (s < na || s > siste) continue;
+      const finnes = IDX.programmer.some(p => p.s === s && kalNokkel(p) === n);
+      if (finnes) continue;
+      const nye = IDX.programmer.filter(p => kalNokkel(p) === n && p.s > na);
+      ut.push({n, s, nye});
+    }
+  }
+  return ut;
+}
+function ics(liste) {
+  const l = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TV-guiden//NO", "CALSCALE:GREGORIAN"];
+  const rens = t => String(t || "").replace(/[\\;,]/g, m => "\\" + m).replace(/\n/g, "\\n");
+  for (const p of liste) {
+    l.push("BEGIN:VEVENT", `UID:${p.k}-${p.s}@tvguide`, `DTSTAMP:${gTid(naMin())}`, `DTSTART:${gTid(p.s)}`, `DTEND:${gTid(p.e)}`,
+      `SUMMARY:${rens(p.t + (seEp(p) ? " (" + seEp(p) + ")" : "") + " – " + kanalNavn(p.k))}`, `LOCATION:${rens(kanalNavn(p.k))}`,
+      `DESCRIPTION:${rens((p.n ? p.n + "\n" : "") + "Fra TV-guiden")}`,
+      "BEGIN:VALARM", "TRIGGER:-PT15M", "ACTION:DISPLAY", "DESCRIPTION:Snart på TV", "END:VALARM", "END:VEVENT");
+  }
+  l.push("END:VCALENDAR");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([l.join("\r\n")], {type: "text/calendar"}));
+  a.download = "tv-program.ics"; a.click();
+  liste.forEach(merkKalender);
+}
+
+// ---------- Programrad ----------
+function progRad(p, {visKanal = false, visDag = false} = {}) {
+  const na = naMin(), st = stjerneFor(p);
+  const kls = p.e <= na ? "ferdig" : (p.s <= na ? "gar" : "");
+  const ekstra = [p.n, seEp(p)].filter(Boolean).join(" · ");
+  return `<div class="prog ${kls}" data-k="${p.k}" data-s="${p.s}">
+    <span class="kl">${visDag ? `<small style="display:block;font-size:11px">${esc(dagNavn(tvDag(p.s)))}</small>` : ""}${kl(p.s)}</span>
+    ${visKanal ? `<span>${kanalMerke(p.k)}</span>` : ""}
+    <div><div class="tt">${esc(p.t)}${merker(p, st)}</div>${ekstra ? `<div class="ut">${esc(ekstra)}</div>` : ""}</div>
+    <span class="stj">${st ? (st.niva === 2 ? "📅" : "⭐") : ""}</span></div>`;
+}
+
+// ---------- Dagvelger ----------
+function dagBrikker() {
+  const antall = {};
+  IDX.programmer.forEach(p => { const d = tvDag(p.s); antall[d] = (antall[d] || 0) + 1; });
+  const dager = IDX.dager.filter(d => d >= idag() && (antall[d] || 0) >= 120);
+  if (!valgtDag || !dager.includes(valgtDag)) valgtDag = dager[0];
+  return `<div class="brikker" id="dager">${dager.map(d => {
+    const ms = Date.parse(d + "T12:00:00Z");
+    return `<button class="dagbrikke ${d === valgtDag ? "valgt" : ""}" data-dag="${d}">${esc(dagNavn(d))}<small>${F_DATO.format(ms)}</small></button>`;
+  }).join("")}</div>`;
+}
+
+// =========================================================================
+//   FANE: NÅ
+// =========================================================================
+function visNa() {
+  const na = naMin(), dag = idag();
+  // Kveldens tips: filmer og premierer som starter i kveld (18–24)
+  const kveldStart = Date.parse(dag + "T12:00:00Z") / 60000; // ca. midt på dagen (UTC)
+  const iKveld = IDX.programmer.filter(p => synlig(p.k) && tvDag(p.s) === dag && p.e > na && +kl(p.s).slice(0, 2) >= 18)
+    .filter(p => erFilm(p) || (p.ep === 1 && !p.rp && p.ty === "S" && !har(p, "Nyheter", "Sport")));
+  const fulle = (DAG[dag] || []);
+  const medData = iKveld.map(p => fulle.find(x => x.k === p.k && x.s === p.s) || p)
+    .sort((a, b) => erFilm(b) - erFilm(a) || (b.r || 0) - (a.r || 0)).slice(0, 14).sort((a, b) => a.s - b.s);
+
+  let h = "";
+  if (medData.length) {
+    h += `<h2>Kveldens tips <small>filmer og premierer i kveld</small></h2><div class="tips">` + medData.map(p => `
+      <article data-k="${p.k}" data-s="${p.s}" style="--kc:${FARGE[p.k]}">
+        <div class="bilde">${p.b ? `<img loading="lazy" alt="" src="${BILDE(p.b)}" onerror="this.remove()">` : ""}${kanalMerke(p.k)}<span class="merke ${erFilm(p) ? "m-film" : "m-premiere"}">${erFilm(p) ? "Film" : (p.se > 1 && p.se < 1900 ? "Sesongstart" : "Premiere")}</span></div>
+        <div class="info"><b>${esc(p.t)}</b><span>kl. ${kl(p.s)}${p.y ? " · " + p.y : ""}${p.r ? " · IMDb " + p.r : ""}${p.g?.length ? " · " + esc(p.g.slice(0, 2).join(", ")) : ""}</span></div>
+      </article>`).join("") + `</div>`;
+  }
+  h += `<h2>Nå og neste <small>${esc(F_DAG.format(Date.now()))}</small></h2><div class="nagrid">`;
+  for (const k of kanaler()) {
+    const liste = IDX.programmer.filter(p => p.k === k && p.e > na).sort((a, b) => a.s - b.s);
+    const naa = liste[0] && liste[0].s <= na ? liste[0] : null;
+    const neste = liste.filter(p => p !== naa).slice(0, 2);
+    const pst = naa ? Math.min(100, Math.max(0, (na - naa.s) / (naa.e - naa.s) * 100)) : 0;
+    h += `<div class="nakort" style="--kc:${FARGE[k]}">
+      <div class="hode">${kanalMerke(k)}<span class="tid">${naa ? `${kl(naa.s)}–${kl(naa.e)} · ${naa.e - na} min igjen` : "Ingen sending nå"}</span></div>
+      ${naa ? `<div class="na" data-k="${k}" data-s="${naa.s}">${esc(naa.t)}${merker(naa, stjerneFor(naa))}${stjerneFor(naa) ? " ⭐" : ""}</div><div class="stolpe"><i style="width:${pst}%"></i></div>` : ""}
+      ${neste.map(p => `<div class="neste" data-k="${k}" data-s="${p.s}"><b>${kl(p.s)}</b><span>${esc(p.t)}${stjerneFor(p) ? " ⭐" : ""}</span></div>`).join("")}
+    </div>`;
+  }
+  h += `</div><p class="lead" style="margin-top:16px">Oppdatert ${esc(new Date(IDX.oppdatert).toLocaleString("nb-NO", {timeZone: "Europe/Oslo", dateStyle: "long", timeStyle: "short"}))}. Programmet hentes på nytt hver natt.</p>`;
+  $("#main").innerHTML = h;
+  if (!DAG[dag]) hentDag(dag).then(() => fane === "na" && visNa());
+}
+
+// =========================================================================
+//   FANE: KANALER (oversikt per dag og per kanal)
+// =========================================================================
+async function visKanaler() {
+  let h = `<h2>Programoversikt</h2>` + dagBrikker();
+  h += `<div class="brikker" id="kanalvalg"><button data-kanal="alle" class="${valgtKanal === "alle" ? "valgt" : ""}">Alle kanaler</button>` +
+    kanaler().map(k => `<button data-kanal="${k}" class="${valgtKanal === k ? "valgt" : ""}">${esc(kanalNavn(k))}</button>`).join("") +
+    `<button id="kveld-knapp" class="${kveld ? "valgt" : ""}">🌙 Bare kveld</button></div>`;
+  const naa = naMin();
+  const liste = (await hentDag(valgtDag)).filter(p => synlig(p.k) && p.e > naa && (!kveld || +kl(p.s).slice(0, 2) >= 18 || +kl(p.s).slice(0, 2) < 5));
+  if (valgtKanal !== "alle" && synlig(valgtKanal)) {
+    const egne = liste.filter(p => p.k === valgtKanal);
+    h += `<div class="enkel" style="--kc:${FARGE[valgtKanal]}">` + (egne.length ? egne.map(p => {
+      const st = stjerneFor(p), na = naMin(), kls = p.e <= na ? "ferdig" : (p.s <= na ? "gar" : "");
+      return `<div class="prog ${kls}" data-k="${p.k}" data-s="${p.s}"><span class="kl">${kl(p.s)}</span>
+        <div><div class="tt">${esc(p.t)}${merker(p, st)}</div><div class="ut">${esc([p.n, seEp(p), (p.g || []).slice(0, 3).join(", ")].filter(Boolean).join(" · "))}</div>
+        ${p.d ? `<div class="ut">${esc(p.d.length > 160 ? p.d.slice(0, 160) + " …" : p.d)}</div>` : ""}</div>
+        <span class="stj">${st ? (st.niva === 2 ? "📅" : "⭐") : ""}</span></div>`;
+    }).join("") : `<p class="tom">Ingen programmer denne dagen ennå.</p>`) + `</div>`;
+  } else {
+    h += `<div class="kolonner">` + kanaler().map(k => {
+      const egne = liste.filter(p => p.k === k);
+      return `<section class="kolonne" style="--kc:${FARGE[k]}"><div class="kh" data-kanal="${k}">${kanalMerke(k)}<span>${egne.length} programmer</span></div>
+        <div class="liste">${egne.length ? egne.map(p => progRad(p)).join("") : `<p class="tom">Ingen flere programmer</p>`}</div></section>`;
+    }).join("") + `</div>`;
+  }
+  $("#main").innerHTML = h;
+  rullTilValgt();
+}
+function rullTilValgt() { document.querySelectorAll(".brikker .valgt").forEach(b => b.scrollIntoView({inline: "center", block: "nearest"})); }
+
+// =========================================================================
+//   FANE: KATEGORIER
+// =========================================================================
+async function visKat() {
+  let h = `<h2>Kategorier</h2>` + dagBrikker();
+  h += `<div class="brikker" id="katvalg">` + KAT.map(([id, navn]) => `<button data-kat="${id}" class="${valgtKat === id ? "valgt" : ""}">${navn}</button>`).join("") + `</div>`;
+  const f = KAT.find(x => x[0] === valgtKat)[2];
+  const liste = (await hentDag(valgtDag)).filter(p => synlig(p.k) && f(p) && p.e > naMin()).sort((a, b) => a.s - b.s);
+  h += liste.length ? `<p class="lead">${liste.length} programmer ${esc(dagNavn(valgtDag).toLowerCase())} på ${kanaler().length} kanaler.</p><div class="liste-kort">${liste.map(p => progRad(p, {visKanal: true})).join("")}</div>`
+    : `<p class="tom">Ingen programmer i denne kategorien ${esc(dagNavn(valgtDag).toLowerCase())}.</p>`;
+  $("#main").innerHTML = h;
+  rullTilValgt();
+}
+
+// =========================================================================
+//   FANE: MINE PROGRAMMER (stjerner)
+// =========================================================================
+function visMine() {
+  const na = naMin(), nye = nyeFunn(), nyeN = new Set(nye.map(nokkel));
+  let h = `<h2>Mine programmer <small>${M.stjerner.length} stjernemerket</small></h2>`;
+  if (!M.stjerner.length) {
+    h += `<div class="info-boks gull">Du har ingen stjerner ennå. Trykk på et program et sted i appen og velg <b>⭐ Overvåk</b> eller <b>📅 Overvåk og kalender</b>.
+      Appen følger da med på alle kanalene og sier fra når det kommer nye sendinger, reprise eller ny sesong.</div>
+      <div class="info-boks">Stjernene lagres bare i denne nettleseren, så familie og venner som bruker appen har sine egne.</div>`;
+    $("#main").innerHTML = h; return;
+  }
+  if (nye.length) h += `<div class="info-boks gull">🔔 <b>${nye.length} nye sendinger</b> av programmene dine siden sist. De er merket «Nytt».</div>`;
+  const avvik = kalenderAvvik();
+  if (avvik.length) h += `<div class="info-boks" style="border-color:#ff9f4380;background:#ff9f4314;color:#ffd7ad">⚠️ <b>${avvik.length} sending${avvik.length > 1 ? "er" : ""} i kalenderen din er flyttet eller borte.</b><br>` +
+    avvik.map(a => {
+      const [k, , , ] = a.n.split("|");
+      const ny = a.nye[0];
+      return `${esc(kanalNavn(k))} ${esc(narTekst(a.s))}: ` + (ny ? `nå ${esc(narTekst(ny.s))} <a href="${googleLenke(ny)}" target="_blank" rel="noopener" data-kal="${ny.k}|${ny.s}">Legg inn ny tid</a>` : "finnes ikke lenger i programmet") + ` <a href="#" data-fjernkal="${esc(a.n)}|${a.s}">Fjern varsel</a>`;
+    }).join("<br>") + `</div>`;
+  const sortert = M.stjerner.slice().sort((a, b) => {
+    const x = sendinger(a)[0], y = sendinger(b)[0];
+    return (x ? x.s : 1e12) - (y ? y.s : 1e12);
+  });
+  for (const st of sortert) {
+    const s = sendinger(st);
+    const lenke = s.find(p => p.l) || IDX.programmer.find(p => treffer(p, st) && p.l);
+    h += `<div class="stjerne ${st.niva === 2 ? "niva2" : ""}" data-st="${st.id}">
+      <div class="sh"><h3>${st.niva === 2 ? "📅" : "⭐"} ${esc(st.navn)}</h3>
+        <div class="niva"><button data-niva="1" class="${st.niva === 1 ? "valgt" : ""}">⭐ Overvåk</button><button data-niva="2" class="${st.niva === 2 ? "valgt" : ""}">📅 + kalender</button></div></div>
+      <div class="smaa">${s.length ? `${s.length} sending${s.length > 1 ? "er" : ""} de neste dagene` : "Ikke på programmet de neste 14 dagene. Appen følger med og sier fra når det dukker opp."}${st.titler.length > 1 ? ` · følger ${st.titler.length} titler` : ""}</div>`;
+    h += s.slice(0, 8).map(p => `<div class="sending"><div class="hva" data-k="${p.k}" data-s="${p.s}">${kanalMerke(p.k)} <b>${esc(narTekst(p.s))}</b>${nyeN.has(nokkel(p)) ? `<span class="merke m-nytt">Nytt</span>` : ""}${merker(p, st)}
+        <div class="smaa">${esc([p.n, seEp(p)].filter(Boolean).join(" · "))}</div></div>
+        <div>${st.niva === 2 ? (iKalender(p) ? `<span class="knapp ok">✓ I kalenderen</span>` : `<a class="knapp gull" href="${googleLenke(p)}" target="_blank" rel="noopener" data-kal="${p.k}|${p.s}">📅 Legg i kalender</a>`) : ""}</div></div>`).join("");
+    if (s.length > 8) h += `<div class="smaa">… og ${s.length - 8} til. Søk på navnet for å se alle.</div>`;
+    h += `<div class="knapper">`;
+    if (lenke) h += `<a class="knapp" href="${esc(lenke.l)}" target="_blank" rel="noopener">▶️ Finnes i ${lenke.lp === "nrk" ? "NRK TV" : "TV 2 Play"}</a>`;
+    if (st.niva === 2 && s.some(p => !iKalender(p))) h += `<button class="knapp" data-ics="${st.id}">⬇️ Alle til kalender (.ics)</button>`;
+    h += `<button class="knapp fare" data-fjern="${st.id}">Fjern stjerne</button></div></div>`;
+  }
+  h += `<p class="smaa">Stjernene lagres bare i denne nettleseren. «Legg i kalender» åpner Google Kalender, der du trykker Lagre. Filen (.ics) virker også for kalenderen på iPhone og i Outlook.</p>`;
+  $("#main").innerHTML = h;
+  // Det du har sett nå regnes som sett neste gang
+  nye.forEach(p => M.sett.push(nokkel(p)));
+  // Rydd bort gamle «sett»-merker
+  M.sett = M.sett.filter(n => +n.split("|")[1] > na - 1440);
+  lagre();
+  setTimeout(oppdaterPrikk, 0);
+}
+
+// =========================================================================
+//   FANE: SØK
+// =========================================================================
+function visSok() {
+  let h = `<h2>Søk</h2><input class="sokefelt" id="sokefelt" type="search" placeholder="Skriv navnet på et program, en film eller en skuespiller" value="${esc(sok)}" autocomplete="off">
+    <div id="treff" style="margin-top:14px"></div>`;
+  $("#main").innerHTML = h;
+  const felt = $("#sokefelt");
+  felt.addEventListener("input", () => { sok = felt.value; visTreff(); });
+  visTreff();
+  if (!matchMedia("(pointer:coarse)").matches) felt.focus();
+}
+function visTreff() {
+  const q = norm(sok), boks = $("#treff");
+  if (q.length < 2) { boks.innerHTML = `<p class="tom">Skriv minst to bokstaver. Søket går gjennom alle kanaler og alle dager.</p>`; return; }
+  const na = naMin();
+  const funn = IDX.programmer.filter(p => synlig(p.k) && p.e > na && (norm(p.t).includes(q) || norm(p.n).includes(q) || (p.o && norm(p.o).includes(q))));
+  const grupper = {};
+  for (const p of funn) (grupper[norm(p.t)] = grupper[norm(p.t)] || []).push(p);
+  const liste = Object.values(grupper).sort((a, b) => (norm(a[0].t).startsWith(q) ? 0 : 1) - (norm(b[0].t).startsWith(q) ? 0 : 1) || a[0].s - b[0].s).slice(0, 40);
+  boks.innerHTML = liste.length ? `<p class="lead">${funn.length} sendinger av ${Object.keys(grupper).length} programmer.</p>` + liste.map(g => {
+    g.sort((a, b) => a.s - b.s);
+    const st = stjerneFor(g[0]);
+    return `<div class="treff"><h3>${esc(g[0].t)}${erFilm(g[0]) ? `<span class="merke m-film">Film</span>` : ""}${st ? " ⭐" : ""}</h3>
+      ${g.slice(0, 6).map(p => progRad(p, {visKanal: true, visDag: true})).join("")}${g.length > 6 ? `<div class="smaa">… og ${g.length - 6} til</div>` : ""}</div>`;
+  }).join("") : `<p class="tom">Fant ingenting på «${esc(sok)}» de neste 14 dagene.</p>`;
+}
+
+// =========================================================================
+//   DETALJVINDU for ett program
+// =========================================================================
+async function visProgram(k, s) {
+  const p = await fullt(k, +s);
+  if (!p) return;
+  const st = stjerneFor(p), vindu = $("#vindu");
+  const andre = IDX.programmer.filter(x => x !== p && (x.k !== p.k || x.s !== p.s) && x.e > naMin() && (st ? treffer(x, st) : (p.id ? String(x.id) === String(p.id) : norm(x.t) === norm(p.t)))).sort((a, b) => a.s - b.s);
+  const fakta = [
+    `<span>${kanalMerke(p.k)}</span>`,
+    `<span><b>${esc(narTekst(p.s).replace(/^./, c => c.toUpperCase()))}</b>–${kl(p.e)} (${p.e - p.s} min)</span>`,
+    seEp(p) && `<span>${esc(seEp(p))}</span>`,
+    p.g?.length && `<span>${esc(p.g.join(", "))}</span>`,
+    (p.y || p.c) && `<span>${esc([p.y, p.c].filter(Boolean).join(", "))}</span>`,
+    p.r && `<span>IMDb <b>${p.r}</b></span>`,
+    p.a && `<span>${p.a} år</span>`
+  ].filter(Boolean).join("");
+  let valg = "";
+  if (st) {
+    valg = `<div class="valg"><h4>${st.niva === 2 ? "📅 Overvåkes og legges i kalender" : "⭐ Overvåkes"}</h4>
+      <div class="knapper">
+        <button class="knapp ${st.niva === 1 ? "gull" : ""}" data-sett-niva="1">⭐ Bare overvåk</button>
+        <button class="knapp ${st.niva === 2 ? "gull" : ""}" data-sett-niva="2">📅 Overvåk og kalender</button>
+        <button class="knapp fare" data-fjern-her="${st.id}">Fjern stjerne</button>
+      </div></div>`;
+  } else {
+    valg = `<div class="valg"><h4>Stjernemerk dette programmet</h4>
+      <div class="knapper"><button class="knapp gull" data-ny-st="1">⭐ Overvåk</button><button class="knapp gull" data-ny-st="2">📅 Overvåk og kalender</button></div>
+      ${M.stjerner.length ? `<div style="margin-top:10px" class="smaa">Har du allerede stjernemerket det samme under et annet navn?<br>
+        <select id="samme"><option value="">Samme som …</option>${M.stjerner.map(x => `<option value="${x.id}">${esc(x.navn)}</option>`).join("")}</select></div>` : ""}
+    </div>`;
+  }
+  vindu.innerHTML = `<div class="ark" style="--kc:${FARGE[p.k]}">
+    <div class="bilde">${p.b ? `<img alt="" src="${BILDE(p.b)}" onerror="this.remove()">` : ""}<button class="lukk" data-lukk aria-label="Lukk">✕</button></div>
+    <div class="innhold">
+      <h3>${esc(p.t)}${merker(p, st)}</h3>
+      ${p.n ? `<div class="undertittel">${esc(p.n)}</div>` : ""}
+      <div class="fakta">${fakta}</div>
+      ${p.d ? `<p>${esc(p.d)}</p>` : ""}
+      ${p.sk?.length ? `<p class="smaa">Med: ${esc(p.sk.join(", "))}${p.re?.length ? ` · Regi: ${esc(p.re.join(", "))}` : ""}</p>` : ""}
+      <div class="knapper">
+        ${p.l ? `<a class="knapp" href="${esc(p.l)}" target="_blank" rel="noopener">▶️ Se i ${p.lp === "nrk" ? "NRK TV" : "TV 2 Play"}</a>` : ""}
+        ${p.e > naMin() ? (iKalender(p) ? `<span class="knapp ok">✓ I kalenderen</span>` : `<a class="knapp" href="${googleLenke(p)}" target="_blank" rel="noopener" data-kal="${p.k}|${p.s}">📅 Legg denne i kalender</a>`) : ""}
+      </div>
+      ${valg}
+      ${andre.length ? `<div class="valg"><h4>Flere sendinger</h4>${andre.slice(0, 8).map(x => progRad(x, {visKanal: true, visDag: true})).join("")}</div>` : ""}
+    </div></div>`;
+  vindu.dataset.k = p.k; vindu.dataset.s = p.s;
+  if (!vindu.open) vindu.showModal();
+  vindu.scrollTop = 0;
+  const samme = $("#samme");
+  if (samme) samme.addEventListener("change", () => {
+    const m = M.stjerner.find(x => x.id === samme.value);
+    if (m) { slaSammen(p, m); melding(`Lagt til under «${m.navn}»`); visProgram(p.k, p.s); tegn(); }
+  });
+}
+
+// =========================================================================
+//   INNSTILLINGER
+// =========================================================================
+function visInnstillinger() {
+  const v = $("#vindu");
+  const gruppe = (land, navn) => `<h4>${navn}</h4><div class="kanalvalg">` + Object.entries(IDX.kanaler).filter(([, x]) => x.land === land)
+    .map(([k]) => `<label><input type="checkbox" data-vis="${k}" ${M.skjult.includes(k) ? "" : "checked"}>${kanalMerke(k)}</label>`).join("") + `</div>`;
+  v.innerHTML = `<div class="ark"><div class="innhold" style="margin-top:0;padding-top:18px">
+    <button class="lukk" data-lukk aria-label="Lukk" style="position:absolute;right:12px;top:12px">✕</button>
+    <h3>Innstillinger</h3>
+    <p class="smaa">Valgene lagres bare i denne nettleseren.</p>
+    <h4>Vis kanaler fra</h4>
+    <div class="brikker" id="land">${[["alle", "Norge og Sverige"], ["no", "🇳🇴 Norge"], ["se", "🇸🇪 Sverige"]].map(([id, n]) => `<button data-land="${id}" class="${M.land === id ? "valgt" : ""}">${n}</button>`).join("")}</div>
+    ${gruppe("no", "Norske kanaler")}${gruppe("se", "Svenske kanaler")}
+    <p class="smaa">Kilder: RiksTV og NRK. «Reprise» betyr at episoden eller filmen er sendt før. Appen husker stadig mer, så merkingen blir bedre over tid. Lenker til strømming vises bare for NRK TV og TV 2 Play.</p>
+  </div></div>`;
+  if (!v.open) v.showModal();
+}
+
+// =========================================================================
+//   Klikk og navigasjon
+// =========================================================================
+function tegn() {
+  document.querySelectorAll("nav.faner button").forEach(b => b.classList.toggle("aktiv", b.dataset.fane === fane));
+  ({na: visNa, kanaler: visKanaler, kat: visKat, mine: visMine, sok: visSok})[fane]();
+  oppdaterPrikk();
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("button, a, [data-s], .kh");
+  if (!t) { if (e.target === $("#vindu")) $("#vindu").close(); return; }
+  const d = t.dataset;
+  if (d.fane) { fane = d.fane; window.scrollTo(0, 0); tegn(); return; }
+  if (d.dag) { valgtDag = d.dag; tegn(); return; }
+  if (d.kanal) { valgtKanal = valgtKanal === d.kanal && d.kanal !== "alle" ? "alle" : d.kanal; tegn(); return; }
+  if (t.id === "kveld-knapp") { kveld = !kveld; tegn(); return; }
+  if (d.kat) { valgtKat = d.kat; tegn(); return; }
+  if (d.lukk !== undefined) { $("#vindu").close(); return; }
+  if (d.kal) { const [k, s] = d.kal.split("|"); const p = IDX.programmer.find(x => x.k === k && x.s === +s); if (p) { merkKalender(p); setTimeout(() => { tegn(); if ($("#vindu").open && $("#vindu").dataset.s) visProgram($("#vindu").dataset.k, $("#vindu").dataset.s); }, 400); } return; }
+  if (d.fjernkal) { e.preventDefault(); const i = d.fjernkal.lastIndexOf("|"); const n = d.fjernkal.slice(0, i), s = +d.fjernkal.slice(i + 1); M.kal[n] = (M.kal[n] || []).filter(x => x !== s); if (!M.kal[n].length) delete M.kal[n]; lagre(); tegn(); return; }
+  if (d.niva) { const st = M.stjerner.find(x => x.id === t.closest("[data-st]").dataset.st); st.niva = +d.niva; lagre(); tegn(); return; }
+  if (d.fjern) { M.stjerner = M.stjerner.filter(x => x.id !== d.fjern); lagre(); melding("Stjernen er fjernet"); tegn(); return; }
+  if (d.ics) { const st = M.stjerner.find(x => x.id === d.ics); ics(sendinger(st).filter(p => !iKalender(p))); setTimeout(tegn, 300); return; }
+  if (d.land) { M.land = d.land; lagre(); visInnstillinger(); tegn(); return; }
+  const v = $("#vindu");
+  if (d.nySt) { const p = IDX.programmer.find(x => x.k === v.dataset.k && x.s === +v.dataset.s); fullt(p.k, p.s).then(f => { lagStjerne(f, +d.nySt); melding(+d.nySt === 2 ? "📅 Overvåkes og kan legges i kalender" : "⭐ Overvåkes nå"); visProgram(p.k, p.s); tegn(); }); return; }
+  if (d.settNiva) { fullt(v.dataset.k, +v.dataset.s).then(p => { const st = stjerneFor(p); st.niva = +d.settNiva; lagre(); visProgram(p.k, p.s); tegn(); }); return; }
+  if (d.fjernHer) { M.stjerner = M.stjerner.filter(x => x.id !== d.fjernHer); lagre(); melding("Stjernen er fjernet"); visProgram(v.dataset.k, v.dataset.s); tegn(); return; }
+  if (t.tagName === "A") return;
+  if (d.s && d.k) { visProgram(d.k, d.s); return; }
+});
+document.addEventListener("change", e => {
+  const k = e.target.dataset?.vis;
+  if (k) { M.skjult = e.target.checked ? M.skjult.filter(x => x !== k) : [...M.skjult, k]; lagre(); tegn(); }
+});
+$("#innst-knapp").addEventListener("click", visInnstillinger);
+
+// Klokke og jevnlig oppdatering
+function klokke() { $("#klokke").textContent = F_KL.format(Date.now()); }
+setInterval(() => { klokke(); if (fane === "na" && !$("#vindu").open) visNa(); }, 30000);
+
+// ---------- Oppstart ----------
+(async () => {
+  klokke();
+  try {
+    IDX = await hentJson("data/indeks.json");
+  } catch {
+    $("#main").innerHTML = `<p class="tom">Fant ikke TV-programmet. Prøv igjen om litt.</p>`; return;
+  }
+  const h = location.hash.slice(1);
+  if (["na", "kanaler", "kat", "mine", "sok"].includes(h)) fane = h;
+  tegn();
+  hentDag(idag()).then(() => fane === "na" && visNa());
+})();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

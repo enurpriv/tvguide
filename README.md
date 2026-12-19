@@ -1,2 +1,37 @@
-# tvguide
-TV-oversikt for norske og svenske kanaler
+# TV-guiden
+
+TV-programmet for norske og svenske kanaler de neste 14 dagene, med stjernemerking av programmer du vil følge med på.
+
+**Adresse:** https://enurpriv.github.io/tvguide/
+
+## Kanaler
+- **Norske:** NRK1, NRK2, NRK3, TV 2, TV3, TVNorge, FEM, REX og VOX
+- **Svenske:** SVT1, SVT2 og TV4
+
+## Hva den kan
+- **Nå og neste** for hver kanal, med stripe som viser hvor langt programmet har kommet
+- **Kveldens tips:** filmer og premierer i kveld
+- **Programoversikt** per dag, for alle kanaler eller én kanal om gangen, inntil 14 dager fram
+- **Kategorier:** film, serier, krim, drama, komedie, reality, dokumentar, sport og flere, én dag om gangen
+- **Søk** i alle kanaler og alle dager
+- **Stjerner** i to nivåer:
+  - ⭐ *Overvåk*: appen viser neste sending og merker reprise, premiere og ny sesong
+  - 📅 *Overvåk og kalender*: i tillegg en knapp som legger sendingen i Google Kalender (eller en .ics-fil)
+- Varsler hvis en sending du har lagt i kalenderen er flyttet
+- Lenke til NRK TV og TV 2 Play når programmet finnes der
+- Skjul kanaler du ikke ser på
+- Kan installeres som app på mobilen
+
+Stjerner og valg lagres bare i nettleseren, så hver person har sine egne.
+
+## Slik virker det
+- `hent_tv.py` henter programmet fra RiksTV (hovedkilde) og NRK (merker reprise) og lagrer det i `data/`.
+- `data/historikk.json` husker hver episode og film som har vært sendt, så en ny sending av den samme blir merket «Reprise». Merkingen blir bedre jo lenger appen har kjørt.
+- GitHub kjører hentingen hver natt (`.github/workflows/hent-tv.yml`), så endringer i programmet blir rettet av seg selv.
+- `index.html` er selve appen og leser filene i `data/`.
+
+## Senere oppgradering
+- Filmdatabase (TMDB) for å kjenne igjen samme film eller serie med norsk, svensk og engelsk tittel. Krever en gratis nøkkel.
+
+## Status
+Laget 19. desember 2026.
