@@ -11,7 +11,7 @@ Filer som lages (nettsiden index.html leser dem):
   data/indeks.json      kort liste over alle programmer i alle dager,
                         brukes til søk og stjernemerking
 Kjøres hver natt av GitHub (se .github/workflows/hent-tv.yml)."""
-import json, time, datetime, pathlib, urllib.request, urllib.parse
+import json, time, datetime, pathlib, urllib.request, urllib.error
 from zoneinfo import ZoneInfo
 
 OSLO = ZoneInfo("Europe/Oslo")
@@ -41,8 +41,12 @@ def hent(url):
     for forsok in range(3):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (tvguide)"})
-            with urllib.request.urlopen(req, timeout=30) as svar:
+            with urllib.request.urlopen(req, timeout=20) as svar:
                 return json.loads(svar.read().decode("utf-8"))
+        except urllib.error.HTTPError as feil:
+            if feil.code < 500:      # siden finnes ikke (f.eks. for langt fram): ikke prøv igjen
+                return None
+            time.sleep(2)
         except Exception as feil:
             if forsok == 2:
                 print("  feil:", url, feil)
@@ -160,7 +164,7 @@ def main():
         for dato in datoer:
             rikstv = hent(f"https://play.rikstv.no/api/content-search/1/channel/{rid}/epg/{dato}") or []
             nu = []
-            if tvnu_id:
+            if tvnu_id and dato <= idag + datetime.timedelta(days=11):
                 j = hent(f"https://web-api.tv.nu/channels/{tvnu_id}/schedule?date={dato}&fullDay=true")
                 nu = ((j or {}).get("data") or {}).get("broadcasts") or []
                 tvnu += nu
@@ -177,6 +181,7 @@ def main():
                 dager_med += 1
             for p in liste:
                 programmer[p["s"]] = p
+            print(f"  {navn} {dato}: {len(liste)}", flush=True)
             time.sleep(0.15)
         liste = sorted(programmer.values(), key=lambda p: p["s"])
         merk_fra_tvnu(liste, tvnu)
