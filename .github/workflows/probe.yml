@@ -1,0 +1,9 @@
+name: probe
+on: { push: { paths: ["probe.py",".github/workflows/probe.yml"] } }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 probe.py
+        env: { TMDB_TOKEN: "${{ secrets.TMDB_TOKEN }}" }
