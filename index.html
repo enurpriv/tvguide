@@ -57,6 +57,8 @@ h2 small{font-size:14px;font-weight:600;color:var(--demp);margin-left:6px}
 .brikker button small{display:block;font-size:11px;font-weight:600;color:var(--demp);line-height:1}
 .brikker button.valgt{background:var(--tekst);color:var(--bg);border-color:var(--tekst)}
 .brikker button.valgt small{color:#4a5470}
+.brikker.bryt{flex-wrap:wrap;overflow:visible}
+.brikker button.nullstill{background:transparent;border-style:dashed;color:var(--demp)}
 .dagbrikke{text-align:center;line-height:1.15;padding:7px 14px!important}
 
 /* ---------- Kanalmerke ---------- */
@@ -245,7 +247,7 @@ const lagre = () => localStorage.setItem(LAGER, JSON.stringify(M));
 // ---------- Tilstand ----------
 let IDX = null;              // indeks.json
 const DAG = {};              // dagfiler som er hentet
-let fane = "na", valgtDag = null, valgtKanal = "alle", kveld = false, valgtKat = "film", sok = "";
+let fane = "na", valgtDag = null, valgtKanal = "alle", kveld = false, valgtKat = ["film"], sok = "";
 
 // ---------- Tid (alltid norsk tid) ----------
 const naMin = () => Math.floor(Date.now() / 60000);
@@ -504,11 +506,18 @@ function rullTilValgt() { document.querySelectorAll(".brikker .valgt").forEach(b
 // =========================================================================
 async function visKat() {
   let h = `<h2>Kategorier</h2>` + dagBrikker();
-  h += `<div class="brikker" id="katvalg">` + KAT.map(([id, navn]) => `<button data-kat="${id}" class="${valgtKat === id ? "valgt" : ""}">${navn}</button>`).join("") + `</div>`;
-  const f = KAT.find(x => x[0] === valgtKat)[2];
-  const liste = (await hentDag(valgtDag)).filter(p => synlig(p.k) && f(p) && p.e > naMin()).sort((a, b) => a.s - b.s);
-  h += liste.length ? `<p class="lead">${liste.length} programmer ${esc(dagNavn(valgtDag).toLowerCase())} på ${kanaler().length} kanaler.</p><div class="liste-kort">${liste.map(p => progRad(p, {visKanal: true})).join("")}</div>`
-    : `<p class="tom">Ingen programmer i denne kategorien ${esc(dagNavn(valgtDag).toLowerCase())}.</p>`;
+  h += `<p class="smaa" style="margin:0 0 4px">Trykk på én eller flere. Velger du flere, vises programmer som passer alle, for eksempel Serier + Krim.</p>`;
+  h += `<div class="brikker bryt" id="katvalg">` + KAT.map(([id, navn]) => `<button data-kat="${id}" class="${valgtKat.includes(id) ? "valgt" : ""}" aria-pressed="${valgtKat.includes(id)}">${navn}</button>`).join("") +
+    (valgtKat.length ? `<button class="nullstill" data-nullstill>✕ Fjern valg</button>` : "") + `</div>`;
+  const filtre = KAT.filter(x => valgtKat.includes(x[0]));
+  const navn = filtre.map(x => x[1].replace(/^\S+\s/, "")).join(" + ");
+  if (!filtre.length) {
+    h += `<p class="tom">Velg en eller flere kategorier.</p>`;
+  } else {
+    const liste = (await hentDag(valgtDag)).filter(p => synlig(p.k) && p.e > naMin() && filtre.every(x => x[2](p))).sort((a, b) => a.s - b.s);
+    h += liste.length ? `<p class="lead">${liste.length} programmer ${esc(dagNavn(valgtDag).toLowerCase())} med ${esc(navn)}.</p><div class="liste-kort">${liste.map(p => progRad(p, {visKanal: true})).join("")}</div>`
+      : `<p class="tom">Ingen programmer ${esc(dagNavn(valgtDag).toLowerCase())} som passer ${esc(navn)}. Prøv en annen dag eller færre valg.</p>`;
+  }
   $("#main").innerHTML = h;
   rullTilValgt();
 }
@@ -683,7 +692,8 @@ document.addEventListener("click", e => {
   if (d.dag) { valgtDag = d.dag; tegn(); return; }
   if (d.kanal) { valgtKanal = valgtKanal === d.kanal && d.kanal !== "alle" ? "alle" : d.kanal; tegn(); return; }
   if (t.id === "kveld-knapp") { kveld = !kveld; tegn(); return; }
-  if (d.kat) { valgtKat = d.kat; tegn(); return; }
+  if (d.kat) { valgtKat = valgtKat.includes(d.kat) ? valgtKat.filter(x => x !== d.kat) : [...valgtKat, d.kat]; tegn(); return; }
+  if (d.nullstill !== undefined) { valgtKat = []; tegn(); return; }
   if (d.lukk !== undefined) { $("#vindu").close(); return; }
   if (d.kal) { const [k, s] = d.kal.split("|"); const p = IDX.programmer.find(x => x.k === k && x.s === +s); if (p) { merkKalender(p); setTimeout(() => { tegn(); if ($("#vindu").open && $("#vindu").dataset.s) visProgram($("#vindu").dataset.k, $("#vindu").dataset.s); }, 400); } return; }
   if (d.fjernkal) { e.preventDefault(); const i = d.fjernkal.lastIndexOf("|"); const n = d.fjernkal.slice(0, i), s = +d.fjernkal.slice(i + 1); M.kal[n] = (M.kal[n] || []).filter(x => x !== s); if (!M.kal[n].length) delete M.kal[n]; lagre(); tegn(); return; }
