@@ -18,6 +18,8 @@ Filer som lages (nettsiden index.html leser dem):
                         brukes til søk og stjernemerking
   data/historikk.json   første gang hver episode/film ble sendt (for reprise)
   data/tmdb.json        svar fra TMDB, så hver tittel bare slås opp én gang
+  data/tmdb-info.json   score, trailer, bilder, skuespillere og serie-status
+                        for programmene som står på programmet nå
 Kjøres hver natt av GitHub (se .github/workflows/hent-tv.yml)."""
 import json, os, re, time, datetime, pathlib, urllib.request, urllib.error, urllib.parse
 from zoneinfo import ZoneInfo
@@ -200,6 +202,63 @@ def tmdb(sti, **q):
     return None
 
 
+VERSJON = 2   # øk når vi henter flere felt, så alt slås opp på nytt
+
+
+def detaljer(d, slag):
+    """Plukker ut det appen viser fra et TMDB-svar."""
+    ut = {"tm": f"{slag}/{d['id']}", "v": VERSJON}
+    no = ((d.get("watch/providers") or {}).get("results") or {}).get("NO") or {}
+    strom = []
+    for x in no.get("flatrate") or []:
+        navn = x.get("provider_name", "")
+        if "Channel" not in navn and navn not in strom:
+            strom.append(navn)
+    ut["p"] = strom
+    if (d.get("vote_count") or 0) >= 10:
+        ut["s"] = round((d.get("vote_average") or 0) * 10)
+    ot = d.get("original_title") or d.get("original_name")
+    if ot:
+        ut["ot"] = ot
+    if d.get("poster_path"):
+        ut["po"] = d["poster_path"]
+    if d.get("backdrop_path"):
+        ut["bd"] = d["backdrop_path"]
+    if d.get("tagline"):
+        ut["tl"] = d["tagline"]
+    videoer = [v for v in (d.get("videos") or {}).get("results") or [] if v.get("site") == "YouTube" and v.get("type") in ("Trailer", "Teaser")]
+    videoer.sort(key=lambda v: (v.get("type") != "Trailer", not v.get("official"), v.get("iso_639_1") not in ("no", "nb", "sv")))
+    if videoer:
+        ut["yt"] = videoer[0]["key"]
+    kred = d.get("aggregate_credits") or d.get("credits") or {}
+    ut["c"] = [[x.get("name"), x.get("profile_path") or ""] for x in (kred.get("cast") or [])[:8]]
+    if slag == "movie":
+        ut["r"] = [x["name"] for x in (kred.get("crew") or []) if x.get("job") == "Director"][:2]
+        if d.get("runtime"):
+            ut["min"] = d["runtime"]
+    else:
+        ut["r"] = [x["name"] for x in d.get("created_by") or []][:2]
+        ut["st"] = d.get("status")               # Returning Series, Ended, Canceled ...
+        ut["ns"] = d.get("number_of_seasons")
+        na = d.get("next_episode_to_air") or {}
+        if na.get("air_date"):
+            ut["na"] = [na["air_date"], na.get("season_number"), na.get("episode_number")]
+        if d.get("last_air_date"):
+            ut["la"] = d["last_air_date"]
+    return ut
+
+
+def ekstra(slag):
+    return "translations,alternative_titles,watch/providers,videos," + ("credits" if slag == "movie" else "aggregate_credits")
+
+
+def hent_id(tm):
+    """Henter et kjent TMDB-nummer på nytt (for oppdatert strømming og status)."""
+    slag, nr = tm.split("/")
+    d = tmdb(f"{slag}/{nr}", language="nb-NO", append_to_response=ekstra(slag), include_video_language="nb,no,sv,en,null")
+    return detaljer(d, slag) if d else None
+
+
 def slaa_opp(p):
     """Finner filmen eller serien i TMDB. Godtar bare treff der tittelen
     faktisk stemmer med en av TMDBs titler (norsk, svensk, engelsk, original ...)."""
@@ -215,7 +274,7 @@ def slaa_opp(p):
             q.pop("year")
             res = (tmdb(f"search/{slag}", **q) or {}).get("results") or []
         for kand in res[:3]:
-            d = tmdb(f"{slag}/{kand['id']}", language="nb-NO", append_to_response="translations,alternative_titles,watch/providers")
+            d = tmdb(f"{slag}/{kand['id']}", language="nb-NO", append_to_response=ekstra(slag), include_video_language="nb,no,sv,en,null")
             if not d:
                 continue
             titler = {d.get("title") or d.get("name"), d.get("original_title") or d.get("original_name")}
@@ -228,14 +287,7 @@ def slaa_opp(p):
             aar = (d.get("release_date") or d.get("first_air_date") or "")[:4]
             aar_ok = not (film and p.get("y") and aar.isdigit()) or abs(int(aar) - int(p["y"])) <= 1
             if vaar & titler and aar_ok:
-                no = ((d.get("watch/providers") or {}).get("results") or {}).get("NO") or {}
-                strom = []
-                for x in no.get("flatrate") or []:
-                    navn = x.get("provider_name", "")
-                    if "Channel" in navn or navn in strom:
-                        continue
-                    strom.append(navn)
-                return {"tm": f"{slag}/{d['id']}", "p": strom}
+                return detaljer(d, slag)
     return {"tm": None}
 
 
@@ -258,10 +310,13 @@ def merk_tmdb(alle):
         rad = lager.get(n)
         gammel = rad and (idag - datetime.date.fromisoformat(rad["d"])).days
         # Nytt oppslag: aldri sett, ikke funnet for over 30 dager siden, eller strømming eldre enn 7 dager
-        if rad is None or (rad.get("tm") is None and gammel > 30) or (rad.get("tm") and gammel > 7):
+        kjent = rad and rad.get("tm")
+        if rad is None or (not kjent and gammel > 30) or (kjent and (gammel > 7 or rad.get("v") != VERSJON)):
             if oppslag >= MAKS_OPPSLAG:
+                if kjent:
+                    p["tm"] = rad["tm"]
                 continue
-            ny = slaa_opp(p)
+            ny = (hent_id(rad["tm"]) if kjent else None) or slaa_opp(p)
             ny["d"] = idag.isoformat()
             lager[n] = rad = ny
             oppslag += 1
@@ -269,13 +324,13 @@ def merk_tmdb(alle):
         if rad.get("tm"):
             p["tm"] = rad["tm"]
     fil.write_text(json.dumps(lager, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
-    strom = {}
+    info = {}
     for rad in lager.values():
-        if rad.get("tm") and rad.get("p"):
-            strom[rad["tm"]] = rad["p"]
+        if rad.get("tm"):
+            info[rad["tm"]] = {k: v for k, v in rad.items() if k not in ("tm", "d", "v")}
     funnet = sum(1 for p in alle if p.get("tm"))
     print(f"TMDB: {oppslag} nye oppslag, {funnet} av {len(alle)} programmer gjenkjent")
-    return strom
+    return info
 
 
 def main():
@@ -318,7 +373,7 @@ def main():
 
     if sum(1 for p in alle) < 200:
         raise SystemExit("For lite data hentet – beholder de gamle filene.")
-    strom = merk_tmdb(alle)
+    tmdb_info = merk_tmdb(alle)
     print("Historikk:", merk_reprise(alle), "episoder og filmer husket.",
           sum(1 for p in alle if p.get("rp")), "reprise i programmet.")
 
@@ -345,13 +400,18 @@ def main():
         rad = {x: p[x] for x in ("k", "s", "e", "t", "ty", "se", "ep", "id", "o", "rp", "dl", "l", "lp", "n", "tm") if x in p}
         rad["g"] = p["g"][:3]
         indeks.append(rad)
+    brukt = {r["tm"] for r in indeks if r.get("tm")}
+    (DATA / "tmdb-info.json").write_text(json.dumps({tm: x for tm, x in tmdb_info.items() if tm in brukt},
+        ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     oppdatert = datetime.datetime.now(OSLO).isoformat(timespec="minutes")
     (DATA / "indeks.json").write_text(json.dumps({
         "oppdatert": oppdatert,
         "dager": sorted(d[:-5] for d in behold),
         "kanaler": {k: {"navn": v[0], "land": v[1]} for k, v in KANALER.items()},
         "programmer": indeks,
-        "strom": {tm: p for tm, p in strom.items() if any(r.get("tm") == tm for r in indeks)},
+        # Lett TMDB-info i indeksen (strømming, score, serie-status); resten i tmdb-info.json
+        "tmdb": {tm: {k: v for k, v in x.items() if k in ("p", "s", "st", "na", "ns", "la", "ot")}
+                 for tm, x in tmdb_info.items() if tm in brukt},
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("Ferdig:", len(alle), "programmer,", len(behold), "dager. Oppdatert", oppdatert)
 
