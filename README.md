@@ -19,6 +19,8 @@ TV-programmet for norske og svenske kanaler de neste 14 dagene, med stjernemerki
   - 📅 *Overvåk og kalender*: i tillegg en knapp som legger sendingen i Google Kalender (eller en .ics-fil)
 - Varsler hvis en sending du har lagt i kalenderen er flyttet
 - Lenke til NRK TV og TV 2 Play når programmet finnes der
+- Viser hvilke strømmetjenester i Norge som har filmen eller serien (fra TMDB/JustWatch), og sier fra når noe stjernemerket blir nytt på strømming
+- Stjerner kjenner igjen samme film eller serie under norsk, svensk og engelsk tittel (via TMDB)
 - Skjul kanaler du ikke ser på
 - Kan installeres som app på mobilen
 
@@ -30,8 +32,10 @@ Stjerner og valg lagres bare i nettleseren, så hver person har sine egne.
 - GitHub kjører hentingen hver natt (`.github/workflows/hent-tv.yml`), så endringer i programmet blir rettet av seg selv.
 - `index.html` er selve appen og leser filene i `data/`.
 
-## Senere oppgradering
-- Filmdatabase (TMDB) for å kjenne igjen samme film eller serie med norsk, svensk og engelsk tittel. Krever en gratis nøkkel.
+## Filmdatabasen (TMDB)
+- Nattjobben slår opp hver film og serie i TMDB én gang og husker svaret i `data/tmdb.json`. Strømmetjenester sjekkes på nytt hver uke.
+- Nøkkelen ligger hemmelig på GitHub som `TMDB_TOKEN` (Settings → Secrets and variables → Actions).
+- Denne appen bruker TMDB API, men er ikke godkjent eller sertifisert av TMDB.
 
 ## Status
-Laget 19. desember 2026.
+Laget 19. desember 2026. Filmdatabasen (TMDB) lagt til samme dag.

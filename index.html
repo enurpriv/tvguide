@@ -118,10 +118,13 @@ h2 small{font-size:14px;font-weight:600;color:var(--demp);margin-left:6px}
 .m-film{background:#5aa9ff26;color:#9ccbff}
 .m-flyttet{background:#ff9f43;color:#2b1600}
 .m-nytt{background:var(--rod);color:#fff}
+.m-strom{background:#7c5cff2e;color:#d2c6ff;text-transform:none;letter-spacing:0;font-size:12px}
+.strom{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px;font-size:14px;color:var(--demp)}
+.strom .merke{margin-left:0}
 
 /* ---------- Kategoriliste og søk ---------- */
 .liste-kort{background:var(--bg2);border:1px solid var(--linje);border-radius:var(--radius);padding:6px}
-.liste-kort .prog{grid-template-columns:52px 64px minmax(0,1fr) auto}
+.liste-kort .prog,.treff .prog,.ark .valg .prog{grid-template-columns:52px 72px minmax(0,1fr) auto}
 .tom{color:var(--demp);text-align:center;padding:30px 10px;font-size:16px}
 .sokefelt{width:100%;font-size:18px;padding:14px 18px;border-radius:14px;border:1px solid var(--linje);background:var(--kort);outline:none}
 .sokefelt:focus{border-color:var(--gull)}
@@ -314,6 +317,7 @@ async function fullt(k, s) {
 // ---------- Stjerner ----------
 // En stjerne husker serienummer (id) og titler, så den treffer på alle kanaler.
 function treffer(p, st) {
+  if (p.tm && (st.tm || []).includes(p.tm)) return true;
   if (p.id && st.ider.includes(String(p.id))) return true;
   const t = norm(p.t);
   if (st.titler.includes(t)) return true;
@@ -326,9 +330,11 @@ function sendinger(st, fraNa = true) {
   return IDX.programmer.filter(p => treffer(p, st) && (!fraNa || p.e > na)).sort((a, b) => a.s - b.s);
 }
 function lagStjerne(p, niva) {
-  const st = {id: "s" + Date.now().toString(36), navn: p.t, ider: p.id ? [String(p.id)] : [], titler: [norm(p.t)], niva, lagt: Date.now(), maxSe: 0};
+  const st = {id: "s" + Date.now().toString(36), navn: p.t, ider: p.id ? [String(p.id)] : [], titler: [norm(p.t)], tm: p.tm ? [p.tm] : [], niva, lagt: Date.now(), maxSe: 0};
   if (p.o) st.titler.push(norm(p.o));
   // Høyeste sesong som allerede står på programmet; en høyere sesong senere blir «Ny sesong»
+  laerTmdb(st);
+  st.stromSett = stromFor(st);
   st.maxSe = Math.max(0, ...IDX.programmer.filter(x => treffer(x, st) && x.se && x.se < 1900).map(x => x.se));
   M.stjerner.push(st);
   // Alt som står på programmet nå regnes som sett
@@ -337,12 +343,29 @@ function lagStjerne(p, niva) {
   return st;
 }
 function slaSammen(p, st) {
+  st.tm = st.tm || [];
+  if (p.tm && !st.tm.includes(p.tm)) st.tm.push(p.tm);
   if (p.id && !st.ider.includes(String(p.id))) st.ider.push(String(p.id));
   const t = norm(p.t);
   if (!st.titler.includes(t)) st.titler.push(t);
   if (p.o && !st.titler.includes(norm(p.o))) st.titler.push(norm(p.o));
   lagre();
 }
+// Lærer TMDB-nummer fra programmer stjernen allerede treffer, så den finner samme film/serie under andre titler
+function laerTmdb(st) {
+  st.tm = st.tm || [];
+  for (const p of IDX.programmer) if (p.tm && !st.tm.includes(p.tm) && treffer(p, st)) st.tm.push(p.tm);
+}
+// Strømmetjenester i Norge (fra TMDB/JustWatch)
+const stromProg = p => (p.tm && IDX.strom?.[p.tm]) || [];
+function stromFor(st) {
+  const ut = new Set();
+  for (const tm of st.tm || []) for (const x of IDX.strom?.[tm] || []) ut.add(x);
+  return [...ut];
+}
+const nyStrom = st => stromFor(st).filter(x => !(st.stromSett || []).includes(x));
+const stromBrikker = liste => liste.map(x => `<span class="merke m-strom">${esc(x)}</span>`).join("");
+
 // Merker for et program (premiere, ny sesong, reprise, direkte, film)
 function merker(p, st) {
   const m = [];
@@ -359,7 +382,7 @@ function nyeFunn() {
   return ut;
 }
 function oppdaterPrikk() {
-  const n = nyeFunn().length, e = $("#ny-prikk");
+  const n = nyeFunn().length + M.stjerner.filter(st => nyStrom(st).length).length, e = $("#ny-prikk");
   e.textContent = n; e.classList.toggle("skjult", !n);
 }
 
@@ -535,6 +558,8 @@ function visMine() {
     $("#main").innerHTML = h; return;
   }
   if (nye.length) h += `<div class="info-boks gull">🔔 <b>${nye.length} nye sendinger</b> av programmene dine siden sist. De er merket «Nytt».</div>`;
+  const nyS = M.stjerner.filter(st => nyStrom(st).length);
+  if (nyS.length) h += `<div class="info-boks gull">📺 <b>Nytt på strømming:</b> ${nyS.map(st => `${esc(st.navn)} (${esc(nyStrom(st).join(", "))})`).join(", ")}.</div>`;
   const avvik = kalenderAvvik();
   if (avvik.length) h += `<div class="info-boks" style="border-color:#ff9f4380;background:#ff9f4314;color:#ffd7ad">⚠️ <b>${avvik.length} sending${avvik.length > 1 ? "er" : ""} i kalenderen din er flyttet eller borte.</b><br>` +
     avvik.map(a => {
@@ -552,6 +577,7 @@ function visMine() {
     h += `<div class="stjerne ${st.niva === 2 ? "niva2" : ""}" data-st="${st.id}">
       <div class="sh"><h3>${st.niva === 2 ? "📅" : "⭐"} ${esc(st.navn)}</h3>
         <div class="niva"><button data-niva="1" class="${st.niva === 1 ? "valgt" : ""}">⭐ Overvåk</button><button data-niva="2" class="${st.niva === 2 ? "valgt" : ""}">📅 + kalender</button></div></div>
+      ${stromFor(st).length ? `<div class="strom">📺 Kan strømmes i Norge: ${stromBrikker(stromFor(st))}${nyStrom(st).length ? `<span class="merke m-nytt">Nytt: ${esc(nyStrom(st).join(", "))}</span>` : ""}</div>` : ""}
       <div class="smaa">${s.length ? `${s.length} sending${s.length > 1 ? "er" : ""} de neste dagene` : "Ikke på programmet de neste 14 dagene. Appen følger med og sier fra når det dukker opp."}${st.titler.length > 1 ? ` · følger ${st.titler.length} titler` : ""}</div>`;
     h += s.slice(0, 8).map(p => `<div class="sending"><div class="hva" data-k="${p.k}" data-s="${p.s}">${kanalMerke(p.k)} <b>${esc(narTekst(p.s))}</b>${nyeN.has(nokkel(p)) ? `<span class="merke m-nytt">Nytt</span>` : ""}${merker(p, st)}
         <div class="smaa">${esc([p.n, seEp(p)].filter(Boolean).join(" · "))}</div></div>
@@ -566,6 +592,7 @@ function visMine() {
   $("#main").innerHTML = h;
   // Det du har sett nå regnes som sett neste gang
   nye.forEach(p => M.sett.push(nokkel(p)));
+  M.stjerner.forEach(st => { st.stromSett = stromFor(st); });
   // Rydd bort gamle «sett»-merker
   M.sett = M.sett.filter(n => +n.split("|")[1] > na - 1440);
   lagre();
@@ -639,6 +666,7 @@ async function visProgram(k, s) {
       ${p.n ? `<div class="undertittel">${esc(p.n)}</div>` : ""}
       <div class="fakta">${fakta}</div>
       ${p.d ? `<p>${esc(p.d)}</p>` : ""}
+      ${stromProg(p).length ? `<div class="strom">📺 Kan strømmes i Norge: ${stromBrikker(stromProg(p))}</div>` : ""}
       ${p.sk?.length ? `<p class="smaa">Med: ${esc(p.sk.join(", "))}${p.re?.length ? ` · Regi: ${esc(p.re.join(", "))}` : ""}</p>` : ""}
       <div class="knapper">
         ${p.l ? `<a class="knapp" href="${esc(p.l)}" target="_blank" rel="noopener">▶️ Se i ${p.lp === "nrk" ? "NRK TV" : "TV 2 Play"}</a>` : ""}
@@ -671,6 +699,7 @@ function visInnstillinger() {
     <h4>Vis kanaler fra</h4>
     <div class="brikker" id="land">${[["alle", "Norge og Sverige"], ["no", "🇳🇴 Norge"], ["se", "🇸🇪 Sverige"]].map(([id, n]) => `<button data-land="${id}" class="${M.land === id ? "valgt" : ""}">${n}</button>`).join("")}</div>
     ${gruppe("no", "Norske kanaler")}${gruppe("se", "Svenske kanaler")}
+    <p class="smaa">Filmdatabase: denne appen bruker TMDB API, men er ikke godkjent eller sertifisert av TMDB (<a href="https://www.themoviedb.org" target="_blank" rel="noopener">themoviedb.org</a>). Strømmetjenester i Norge: JustWatch, via TMDB.</p>
     <p class="smaa">Kilder: RiksTV og NRK. «Reprise» betyr at episoden eller filmen er sendt før. Appen husker stadig mer, så merkingen blir bedre over tid. Lenker til strømming vises bare for NRK TV og TV 2 Play.</p>
   </div></div>`;
   if (!v.open) v.showModal();
@@ -728,6 +757,8 @@ setInterval(() => { klokke(); if (fane === "na" && !$("#vindu").open) visNa(); }
   }
   const h = location.hash.slice(1);
   if (["na", "kanaler", "kat", "mine", "sok"].includes(h)) fane = h;
+  M.stjerner.forEach(st => { const forst = !st.tm; laerTmdb(st); if (forst || !st.stromSett) st.stromSett = stromFor(st); });
+  lagre();
   tegn();
   hentDag(idag()).then(() => fane === "na" && visNa());
 })();
