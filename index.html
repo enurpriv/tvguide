@@ -215,8 +215,10 @@ const BILDE = b => b ? "https://imageservice.rikstv.no/hash/" + b : "";
 
 // ---------- Kategorier ----------
 const har = (p, ...g) => (p.g || []).some(x => g.includes(x));
+// RiksTV kaller alle enkeltprogrammer «film». Ekte film: minst 70 min og ikke nyheter, konsert, sport o.l.
+const erFilm = p => p.ty === "F" && (p.e - p.s) >= 70 && !har(p, "Nyheter", "Musikk", "Sport", "Underholdning", "Livsstil") && !/kanalpause/i.test(p.t);
 const KAT = [
-  ["film", "🎬 Film", p => p.ty === "F" && !har(p, "Nyheter")],
+  ["film", "🎬 Film", erFilm],
   ["serie", "📼 Serier", p => p.ty === "S" && !har(p, "Nyheter", "Sport") && !p.j && !har(p, "Animasjon")],
   ["krim", "🔎 Krim", p => har(p, "Krim")],
   ["drama", "🎭 Drama", p => har(p, "Drama")],
@@ -267,7 +269,8 @@ function dagNavn(dag) {
   return u.charAt(0).toUpperCase() + u.slice(1);
 }
 function narTekst(m) {
-  const d = tvDag(m), n = dagNavn(d);
+  const d = isoDato(m * 60000), i = Math.round((Date.parse(d + "T12:00:00Z") - Date.parse(isoDato(Date.now()) + "T12:00:00Z")) / 864e5);
+  const n = i === 0 ? "I dag" : i === 1 ? "I morgen" : dagNavn(d);
   const dato = F_DATO.format(Date.parse(d + "T12:00:00Z"));
   return (n === "I dag" || n === "I morgen" ? n.toLowerCase() : n.toLowerCase() + " " + dato) + " kl. " + kl(m);
 }
@@ -282,7 +285,7 @@ const kanalMerke = k => `<span class="kanal" style="--kc:${FARGE[k] || "#445"}">
 const synlig = k => !M.skjult.includes(k) && (M.land === "alle" || IDX.kanaler[k]?.land === M.land);
 const kanaler = () => Object.keys(IDX.kanaler).filter(synlig);
 const nokkel = p => p.k + "|" + p.s;
-const seEp = p => p.se ? (p.se > 1900 ? `${p.se}` : `S${p.se}`) + (p.ep ? ` E${p.ep}` + (p.ea ? `/${p.ea}` : "") : "") : (p.ep ? `Del ${p.ep}` + (p.ea ? ` av ${p.ea}` : "") : "");
+const seEp = p => p.se && p.se < 1900 ? `S${p.se}` + (p.ep ? ` E${p.ep}` + (p.ea ? `/${p.ea}` : "") : "") : (p.ep ? `Episode ${p.ep}` + (p.ea && p.ea < 400 ? ` av ${p.ea}` : "") : "");
 function melding(t) {
   const d = document.createElement("div"); d.className = "melding"; d.textContent = t;
   document.body.append(d); setTimeout(() => d.remove(), 2200);
@@ -345,7 +348,7 @@ function merker(p, st) {
   if (st && p.se && p.se < 1900 && p.se > (st.maxSe || 0)) m.push(`<span class="merke m-ny">Ny sesong</span>`);
   if (p.ep === 1 && !p.rp && p.ty === "S") m.push(`<span class="merke m-premiere">${p.se && p.se > 1 && p.se < 1900 ? "Sesongstart" : "Premiere"}</span>`);
   if (p.rp) m.push(`<span class="merke m-reprise">Reprise</span>`);
-  if (p.ty === "F") m.push(`<span class="merke m-film">Film</span>`);
+  if (erFilm(p)) m.push(`<span class="merke m-film">Film</span>`);
   return m.join("");
 }
 function nyeFunn() {
@@ -417,7 +420,9 @@ function progRad(p, {visKanal = false, visDag = false} = {}) {
 
 // ---------- Dagvelger ----------
 function dagBrikker() {
-  const dager = IDX.dager.filter(d => d >= idag());
+  const antall = {};
+  IDX.programmer.forEach(p => { const d = tvDag(p.s); antall[d] = (antall[d] || 0) + 1; });
+  const dager = IDX.dager.filter(d => d >= idag() && (antall[d] || 0) >= 120);
   if (!valgtDag || !dager.includes(valgtDag)) valgtDag = dager[0];
   return `<div class="brikker" id="dager">${dager.map(d => {
     const ms = Date.parse(d + "T12:00:00Z");
@@ -433,16 +438,16 @@ function visNa() {
   // Kveldens tips: filmer og premierer som starter i kveld (18–24)
   const kveldStart = Date.parse(dag + "T12:00:00Z") / 60000; // ca. midt på dagen (UTC)
   const iKveld = IDX.programmer.filter(p => synlig(p.k) && tvDag(p.s) === dag && p.e > na && +kl(p.s).slice(0, 2) >= 18)
-    .filter(p => (p.ty === "F" && !har(p, "Nyheter")) || (p.ep === 1 && !p.rp && p.ty === "S" && !har(p, "Nyheter")));
+    .filter(p => erFilm(p) || (p.ep === 1 && !p.rp && p.ty === "S" && !har(p, "Nyheter", "Sport")));
   const fulle = (DAG[dag] || []);
   const medData = iKveld.map(p => fulle.find(x => x.k === p.k && x.s === p.s) || p)
-    .sort((a, b) => (b.ty === "F") - (a.ty === "F") || (b.r || 0) - (a.r || 0)).slice(0, 14).sort((a, b) => a.s - b.s);
+    .sort((a, b) => erFilm(b) - erFilm(a) || (b.r || 0) - (a.r || 0)).slice(0, 14).sort((a, b) => a.s - b.s);
 
   let h = "";
   if (medData.length) {
     h += `<h2>Kveldens tips <small>filmer og premierer i kveld</small></h2><div class="tips">` + medData.map(p => `
       <article data-k="${p.k}" data-s="${p.s}" style="--kc:${FARGE[p.k]}">
-        <div class="bilde">${p.b ? `<img loading="lazy" alt="" src="${BILDE(p.b)}" onerror="this.remove()">` : ""}${kanalMerke(p.k)}<span class="merke ${p.ty === "F" ? "m-film" : "m-premiere"}">${p.ty === "F" ? "Film" : (p.se > 1 && p.se < 1900 ? "Sesongstart" : "Premiere")}</span></div>
+        <div class="bilde">${p.b ? `<img loading="lazy" alt="" src="${BILDE(p.b)}" onerror="this.remove()">` : ""}${kanalMerke(p.k)}<span class="merke ${erFilm(p) ? "m-film" : "m-premiere"}">${erFilm(p) ? "Film" : (p.se > 1 && p.se < 1900 ? "Sesongstart" : "Premiere")}</span></div>
         <div class="info"><b>${esc(p.t)}</b><span>kl. ${kl(p.s)}${p.y ? " · " + p.y : ""}${p.r ? " · IMDb " + p.r : ""}${p.g?.length ? " · " + esc(p.g.slice(0, 2).join(", ")) : ""}</span></div>
       </article>`).join("") + `</div>`;
   }
@@ -471,7 +476,8 @@ async function visKanaler() {
   h += `<div class="brikker" id="kanalvalg"><button data-kanal="alle" class="${valgtKanal === "alle" ? "valgt" : ""}">Alle kanaler</button>` +
     kanaler().map(k => `<button data-kanal="${k}" class="${valgtKanal === k ? "valgt" : ""}">${esc(kanalNavn(k))}</button>`).join("") +
     `<button id="kveld-knapp" class="${kveld ? "valgt" : ""}">🌙 Bare kveld</button></div>`;
-  const liste = (await hentDag(valgtDag)).filter(p => synlig(p.k) && (!kveld || +kl(p.s).slice(0, 2) >= 18 || +kl(p.s).slice(0, 2) < 5));
+  const naa = naMin();
+  const liste = (await hentDag(valgtDag)).filter(p => synlig(p.k) && p.e > naa && (!kveld || +kl(p.s).slice(0, 2) >= 18 || +kl(p.s).slice(0, 2) < 5));
   if (valgtKanal !== "alle" && synlig(valgtKanal)) {
     const egne = liste.filter(p => p.k === valgtKanal);
     h += `<div class="enkel" style="--kc:${FARGE[valgtKanal]}">` + (egne.length ? egne.map(p => {
@@ -485,13 +491,11 @@ async function visKanaler() {
     h += `<div class="kolonner">` + kanaler().map(k => {
       const egne = liste.filter(p => p.k === k);
       return `<section class="kolonne" style="--kc:${FARGE[k]}"><div class="kh" data-kanal="${k}">${kanalMerke(k)}<span>${egne.length} programmer</span></div>
-        <div class="liste">${egne.length ? egne.map(p => progRad(p)).join("") : `<p class="tom">Ikke lagt ut ennå</p>`}</div></section>`;
+        <div class="liste">${egne.length ? egne.map(p => progRad(p)).join("") : `<p class="tom">Ingen flere programmer</p>`}</div></section>`;
     }).join("") + `</div>`;
   }
   $("#main").innerHTML = h;
   rullTilValgt();
-  const gar = document.querySelector(".prog.gar");
-  if (gar && valgtDag === idag()) gar.scrollIntoView({block: "center", inline: "nearest"});
 }
 function rullTilValgt() { document.querySelectorAll(".brikker .valgt").forEach(b => b.scrollIntoView({inline: "center", block: "nearest"})); }
 
@@ -502,7 +506,7 @@ async function visKat() {
   let h = `<h2>Kategorier</h2>` + dagBrikker();
   h += `<div class="brikker" id="katvalg">` + KAT.map(([id, navn]) => `<button data-kat="${id}" class="${valgtKat === id ? "valgt" : ""}">${navn}</button>`).join("") + `</div>`;
   const f = KAT.find(x => x[0] === valgtKat)[2];
-  const liste = (await hentDag(valgtDag)).filter(p => synlig(p.k) && f(p) && p.e > naMin());
+  const liste = (await hentDag(valgtDag)).filter(p => synlig(p.k) && f(p) && p.e > naMin()).sort((a, b) => a.s - b.s);
   h += liste.length ? `<p class="lead">${liste.length} programmer ${esc(dagNavn(valgtDag).toLowerCase())} på ${kanaler().length} kanaler.</p><div class="liste-kort">${liste.map(p => progRad(p, {visKanal: true})).join("")}</div>`
     : `<p class="tom">Ingen programmer i denne kategorien ${esc(dagNavn(valgtDag).toLowerCase())}.</p>`;
   $("#main").innerHTML = h;
@@ -582,7 +586,7 @@ function visTreff() {
   boks.innerHTML = liste.length ? `<p class="lead">${funn.length} sendinger av ${Object.keys(grupper).length} programmer.</p>` + liste.map(g => {
     g.sort((a, b) => a.s - b.s);
     const st = stjerneFor(g[0]);
-    return `<div class="treff"><h3>${esc(g[0].t)}${g[0].ty === "F" ? `<span class="merke m-film">Film</span>` : ""}${st ? " ⭐" : ""}</h3>
+    return `<div class="treff"><h3>${esc(g[0].t)}${erFilm(g[0]) ? `<span class="merke m-film">Film</span>` : ""}${st ? " ⭐" : ""}</h3>
       ${g.slice(0, 6).map(p => progRad(p, {visKanal: true, visDag: true})).join("")}${g.length > 6 ? `<div class="smaa">… og ${g.length - 6} til</div>` : ""}</div>`;
   }).join("") : `<p class="tom">Fant ingenting på «${esc(sok)}» de neste 14 dagene.</p>`;
 }
@@ -658,7 +662,7 @@ function visInnstillinger() {
     <h4>Vis kanaler fra</h4>
     <div class="brikker" id="land">${[["alle", "Norge og Sverige"], ["no", "🇳🇴 Norge"], ["se", "🇸🇪 Sverige"]].map(([id, n]) => `<button data-land="${id}" class="${M.land === id ? "valgt" : ""}">${n}</button>`).join("")}</div>
     ${gruppe("no", "Norske kanaler")}${gruppe("se", "Svenske kanaler")}
-    <p class="smaa">Kilder: RiksTV og tv.nu. Lenker til strømming vises bare for NRK TV og TV 2 Play.</p>
+    <p class="smaa">Kilder: RiksTV og NRK. «Reprise» betyr at episoden eller filmen er sendt før. Appen husker stadig mer, så merkingen blir bedre over tid. Lenker til strømming vises bare for NRK TV og TV 2 Play.</p>
   </div></div>`;
   if (!v.open) v.showModal();
 }

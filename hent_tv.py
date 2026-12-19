@@ -3,13 +3,17 @@
 Kilder:
   - RiksTV (play.rikstv.no): hovedkilden. Har alle kanalene, sjanger, sesong,
     episode, bilder og lenker til NRK TV og TV 2 Play.
-  - tv.nu (web-api.tv.nu): brukes til å merke reprise og direkte, og som
-    reserve hvis RiksTV mangler en dag for en kanal.
+  - NRK (psapi.nrk.no): NRKs egen åpne programoversikt, sier om NRK-programmer
+    er reprise.
+  - Egen historikk (data/historikk.json): husker hver episode og film vi har sett
+    på programmet før. Kommer den igjen, merkes den som reprise. Blir bedre jo
+    lenger programmet har kjørt.
 
 Filer som lages (nettsiden index.html leser dem):
   data/AAAA-MM-DD.json  alle programmer for én TV-dag (kl. 05 til kl. 05)
   data/indeks.json      kort liste over alle programmer i alle dager,
                         brukes til søk og stjernemerking
+  data/historikk.json   første gang hver episode/film ble sendt (for reprise)
 Kjøres hver natt av GitHub (se .github/workflows/hent-tv.yml)."""
 import json, re, time, datetime, pathlib, urllib.request, urllib.error
 from zoneinfo import ZoneInfo
@@ -19,20 +23,20 @@ MAPPE = pathlib.Path(__file__).parent
 DATA = MAPPE / "data"
 DAGER = 15  # i dag + 14 dager fram
 
-# kode: (navn, land, RiksTV-nummer, tv.nu-navn)
+# kode: (navn, land, RiksTV-nummer, NRK-kanaler)
 KANALER = {
-    "nrk1":    ("NRK1",    "no", 47,  "nrk1"),
-    "nrk2":    ("NRK2",    "no", 49,  "nrk2"),
-    "nrk3":    ("NRK3",    "no", 46,  "nrk3"),
-    "tv2":     ("TV 2",    "no", 60,  "tv2-norge"),
-    "tv3":     ("TV3",     "no", 69,  "tv3-norge"),
-    "tvnorge": ("TVNorge", "no", 70,  None),
-    "fem":     ("FEM",     "no", 27,  None),
-    "rex":     ("REX",     "no", 43,  None),
-    "vox":     ("VOX",     "no", 73,  None),
-    "svt1":    ("SVT1",    "se", 55,  "svt1"),
-    "svt2":    ("SVT2",    "se", 204, "svt2"),
-    "tv4":     ("TV4",     "se", 205, "tv4"),
+    "nrk1":    ("NRK1",    "no", 47,  ["nrk1"]),
+    "nrk2":    ("NRK2",    "no", 49,  ["nrk2"]),
+    "nrk3":    ("NRK3",    "no", 46,  ["nrk3", "nrksuper"]),
+    "tv2":     ("TV 2",    "no", 60,  []),
+    "tv3":     ("TV3",     "no", 69,  []),
+    "tvnorge": ("TVNorge", "no", 70,  []),
+    "fem":     ("FEM",     "no", 27,  []),
+    "rex":     ("REX",     "no", 43,  []),
+    "vox":     ("VOX",     "no", 73,  []),
+    "svt1":    ("SVT1",    "se", 55,  []),
+    "svt2":    ("SVT2",    "se", 204, []),
+    "tv4":     ("TV4",     "se", 205, []),
 }
 
 
@@ -113,48 +117,53 @@ def fra_rikstv(p, kode):
     return ut
 
 
-def fra_tvnu(p, kode):
-    """Reserve: gjør om et tv.nu-program til samme form."""
-    b = p.get("broadcast") or {}
-    ut = {
-        "k": kode,
-        "s": int(b["startTime"] // 60000),
-        "e": int(b["endTime"] // 60000),
-        "t": (p.get("title") or "").strip(),
-        "ty": "F" if p.get("isMovie") else "S",
-        "g": [g["name"] for g in p.get("genres") or []],
-        "d": kort(p.get("description")),
-    }
-    if p.get("seasonNumber"):
-        ut["se"] = p["seasonNumber"]
-    if p.get("episodeNumber"):
-        ut["ep"] = p["episodeNumber"]
-    if p.get("year"):
-        ut["y"] = p["year"]
+def nrk_reprise(nrk_kanaler, dato):
+    """Starttider (minutter) for NRK-programmer som NRK selv merker som reprise."""
+    ut = set()
+    for kanal in nrk_kanaler:
+        j = hent(f"https://psapi.nrk.no/epg/{kanal}?date={dato}") or []
+        for dag in j if isinstance(j, list) else [j]:
+            for p in dag.get("entries") or []:
+                m = re.search(r"\((\d+)", p.get("plannedStart") or "")
+                if m and p.get("reRun"):
+                    ut.add(int(m.group(1)) // 60000)
+        time.sleep(0.2)
     return ut
 
 
-def merk_fra_tvnu(programmer, tvnu):
-    """Setter reprise (rp) og direkte (dl) ut fra tv.nu, når starttiden stemmer."""
-    etter_tid, funnet = {}, 0
-    for p in tvnu:
-        b = p.get("broadcast") or {}
-        if b.get("startTime"):
-            etter_tid[int(b["startTime"] // 60000)] = p
-    for p in programmer:
-        treff = None
-        for avvik in (0, -1, 1, -2, 2, -3, 3, -5, 5):
-            treff = etter_tid.get(p["s"] + avvik)
-            if treff:
-                break
-        if not treff:
+def episode_nokkel(p):
+    """Kjennetegn for én bestemt episode eller film, uansett kanal."""
+    tittel = re.sub(r"[^a-z0-9æøåäö]+", " ", p["t"].lower()).strip()
+    if p["ty"] == "F":
+        return f"F|{tittel}|{p.get('y', '')}"
+    serie = p.get("id") or tittel
+    if p.get("ep"):
+        return f"S|{serie}|{p.get('se', '')}|{p['ep']}"
+    if p.get("n"):
+        return f"S|{serie}|{p['n'].lower()}"
+    return None
+
+
+def merk_reprise(alle):
+    """Merker programmer som er sendt før (rp=1), og oppdaterer historikken."""
+    fil = DATA / "historikk.json"
+    try:
+        hist = json.loads(fil.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        hist = {}
+    for p in sorted(alle, key=lambda p: p["s"]):
+        n = episode_nokkel(p)
+        if not n:
             continue
-        funnet += 1
-        if treff.get("isRerun"):
+        forste = hist.get(n)
+        if forste is None or p["s"] < forste:
+            hist[n] = forste = p["s"]
+        if p["s"] > forste + 60:
             p["rp"] = 1
-        if treff.get("isLive"):
-            p["dl"] = 1
-    return funnet
+    grense = int(time.time() // 60) - 3 * 365 * 1440   # glem det som er over 3 år gammelt
+    hist = {n: s for n, s in hist.items() if s > grense}
+    fil.write_text(json.dumps(hist, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    return len(hist)
 
 
 def main():
@@ -163,36 +172,30 @@ def main():
     datoer = [idag - datetime.timedelta(days=1)] + [idag + datetime.timedelta(days=i) for i in range(DAGER)]
     alle = []
     status = {}
-    for kode, (navn, land, rid, tvnu_id) in KANALER.items():
+    for kode, (navn, land, rid, nrk) in KANALER.items():
         programmer = {}
-        tvnu = []
+        nrk_rp = set()
         dager_med = 0
         for dato in datoer:
             rikstv = hent(f"https://play.rikstv.no/api/content-search/1/channel/{rid}/epg/{dato}") or []
-            nu = []
-            if tvnu_id and dato <= idag + datetime.timedelta(days=11):
-                j = hent(f"https://web-api.tv.nu/channels/{tvnu_id}/schedule?date={dato}&fullDay=true")
-                nu = ((j or {}).get("data") or {}).get("broadcasts") or []
-                tvnu += nu
-                time.sleep(0.4)
             liste = []
             for p in rikstv:
                 try:
                     liste.append(fra_rikstv(p, kode))
                 except (KeyError, ValueError):
                     pass
-            if len(liste) < 3 and nu:
-                print(f"  {navn} {dato}: RiksTV mangler, bruker tv.nu")
-                liste = [fra_tvnu(p, kode) for p in nu if (p.get("broadcast") or {}).get("startTime")]
             if liste:
                 dager_med += 1
             for p in liste:
                 programmer[p["s"]] = p
-            print(f"  {navn} {dato}: {len(liste)} fra RiksTV, {len(nu)} fra tv.nu", flush=True)
+            if nrk:
+                nrk_rp |= nrk_reprise(nrk, dato)
+            print(f"  {navn} {dato}: {len(liste)} programmer", flush=True)
             time.sleep(0.15)
         liste = sorted(programmer.values(), key=lambda p: p["s"])
-        merket = merk_fra_tvnu(liste, tvnu)
-        print(f"  {navn}: {merket} av {len(liste)} programmer fant igjen i tv.nu")
+        for p in liste:
+            if any(p["s"] + a in nrk_rp for a in (0, -1, 1, -2, 2, -3, 3)):
+                p["rp"] = 1
         # Fjern overlapp: et program slutter senest når det neste begynner
         for a, b in zip(liste, liste[1:]):
             if a["e"] > b["s"]:
@@ -203,6 +206,8 @@ def main():
 
     if sum(1 for p in alle) < 200:
         raise SystemExit("For lite data hentet – beholder de gamle filene.")
+    print("Historikk:", merk_reprise(alle), "episoder og filmer husket.",
+          sum(1 for p in alle if p.get("rp")), "reprise i programmet.")
 
     # Én fil per TV-dag
     per_dag = {}
@@ -215,7 +220,7 @@ def main():
         behold.add(f"{dag}.json")
         (DATA / f"{dag}.json").write_text(
             json.dumps(liste, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    for fil in DATA.glob("20*.json"):
+    for fil in DATA.glob("2*-*-*.json"):
         if fil.name not in behold:
             fil.unlink()
 

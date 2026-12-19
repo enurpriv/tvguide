@@ -25,7 +25,8 @@ TV-programmet for norske og svenske kanaler de neste 14 dagene, med stjernemerki
 Stjerner og valg lagres bare i nettleseren, så hver person har sine egne.
 
 ## Slik virker det
-- `hent_tv.py` henter programmet fra RiksTV (hovedkilde) og tv.nu (merker reprise og direkte) og lagrer det i `data/`.
+- `hent_tv.py` henter programmet fra RiksTV (hovedkilde) og NRK (merker reprise) og lagrer det i `data/`.
+- `data/historikk.json` husker hver episode og film som har vært sendt, så en ny sending av den samme blir merket «Reprise». Merkingen blir bedre jo lenger appen har kjørt.
 - GitHub kjører hentingen hver natt (`.github/workflows/hent-tv.yml`), så endringer i programmet blir rettet av seg selv.
 - `index.html` er selve appen og leser filene i `data/`.
 
