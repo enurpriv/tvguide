@@ -21,6 +21,8 @@ TV-programmet for norske og svenske kanaler de neste 14 dagene, med stjernemerki
 - Lenke til NRK TV og TV 2 Play når programmet finnes der
 - Viser hvilke strømmetjenester i Norge som har filmen eller serien (fra TMDB/JustWatch), og sier fra når noe stjernemerket blir nytt på strømming
 - Stjerner kjenner igjen samme film eller serie under norsk, svensk og engelsk tittel (via TMDB)
+- Fra TMDB i programvinduet: brukerscore, originaltittel, trailer, bilder, skuespillere med bilde og lenke til TMDB
+- Serie-status for stjernemerkede serier: avsluttet, fortsetter, eller når neste sesong ventes
 - Skjul kanaler du ikke ser på
 - Kan installeres som app på mobilen
 
