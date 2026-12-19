@@ -5,6 +5,9 @@ Kilder:
     episode, bilder og lenker til NRK TV og TV 2 Play.
   - NRK (psapi.nrk.no): NRKs egen åpne programoversikt, sier om NRK-programmer
     er reprise.
+  - TMDB (themoviedb.org): filmdatabase. Kjenner titler på flere språk, så
+    stjerner treffer på tvers av kanaler, og vet hvor noe kan strømmes i Norge
+    (strømmedata fra JustWatch). Krever nøkkelen TMDB_TOKEN (hemmelig på GitHub).
   - Egen historikk (data/historikk.json): husker hver episode og film vi har sett
     på programmet før. Kommer den igjen, merkes den som reprise. Blir bedre jo
     lenger programmet har kjørt.
@@ -14,8 +17,9 @@ Filer som lages (nettsiden index.html leser dem):
   data/indeks.json      kort liste over alle programmer i alle dager,
                         brukes til søk og stjernemerking
   data/historikk.json   første gang hver episode/film ble sendt (for reprise)
+  data/tmdb.json        svar fra TMDB, så hver tittel bare slås opp én gang
 Kjøres hver natt av GitHub (se .github/workflows/hent-tv.yml)."""
-import json, re, time, datetime, pathlib, urllib.request, urllib.error
+import json, os, re, time, datetime, pathlib, urllib.request, urllib.error, urllib.parse
 from zoneinfo import ZoneInfo
 
 OSLO = ZoneInfo("Europe/Oslo")
@@ -166,6 +170,114 @@ def merk_reprise(alle):
     return len(hist)
 
 
+# ---------------- TMDB (filmdatabasen) ----------------
+TMDB_TOKEN = os.environ.get("TMDB_TOKEN", "")
+MAKS_OPPSLAG = 1500          # høyst så mange nye oppslag per natt
+HOPP_OVER = ("Nyheter", "Sport")
+
+
+def enkel(t):
+    t = (t or "").lower()
+    for a, b in (("æ", "ae"), ("ø", "o"), ("å", "a"), ("ä", "a"), ("ö", "o")):
+        t = t.replace(a, b)
+    return re.sub(r"[^a-z0-9]+", " ", t).strip()
+
+
+def tmdb(sti, **q):
+    url = "https://api.themoviedb.org/3/" + sti + "?" + urllib.parse.urlencode(q)
+    for forsok in range(3):
+        try:
+            req = urllib.request.Request(url, headers={"Authorization": "Bearer " + TMDB_TOKEN, "accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=20) as svar:
+                return json.loads(svar.read().decode("utf-8"))
+        except urllib.error.HTTPError as feil:
+            if feil.code == 429:
+                time.sleep(3)
+                continue
+            return None
+        except Exception:
+            time.sleep(2)
+    return None
+
+
+def slaa_opp(p):
+    """Finner filmen eller serien i TMDB. Godtar bare treff der tittelen
+    faktisk stemmer med en av TMDBs titler (norsk, svensk, engelsk, original ...)."""
+    film = p["ty"] == "F"
+    slag = "movie" if film else "tv"
+    vaar = {enkel(p["t"])} | ({enkel(p["o"])} if p.get("o") else set())
+    for sok in [p["t"]] + ([p["o"]] if p.get("o") else []):
+        q = {"query": sok, "language": "nb-NO"}
+        if film and p.get("y"):
+            q["year"] = p["y"]
+        res = (tmdb(f"search/{slag}", **q) or {}).get("results") or []
+        if not res and film and p.get("y"):
+            q.pop("year")
+            res = (tmdb(f"search/{slag}", **q) or {}).get("results") or []
+        for kand in res[:3]:
+            d = tmdb(f"{slag}/{kand['id']}", language="nb-NO", append_to_response="translations,alternative_titles,watch/providers")
+            if not d:
+                continue
+            titler = {d.get("title") or d.get("name"), d.get("original_title") or d.get("original_name")}
+            for x in (d.get("translations") or {}).get("translations") or []:
+                titler.add((x.get("data") or {}).get("title") or (x.get("data") or {}).get("name"))
+            alt = d.get("alternative_titles") or {}
+            for x in alt.get("titles") or alt.get("results") or []:
+                titler.add(x.get("title"))
+            titler = {enkel(t) for t in titler if t}
+            aar = (d.get("release_date") or d.get("first_air_date") or "")[:4]
+            aar_ok = not (film and p.get("y") and aar.isdigit()) or abs(int(aar) - int(p["y"])) <= 1
+            if vaar & titler and aar_ok:
+                no = ((d.get("watch/providers") or {}).get("results") or {}).get("NO") or {}
+                strom = []
+                for x in no.get("flatrate") or []:
+                    navn = x.get("provider_name", "")
+                    if "Channel" in navn or navn in strom:
+                        continue
+                    strom.append(navn)
+                return {"tm": f"{slag}/{d['id']}", "p": strom}
+    return {"tm": None}
+
+
+def merk_tmdb(alle):
+    """Gir programmene TMDB-nummer (tm) og samler strømmetjenester per nummer."""
+    fil = DATA / "tmdb.json"
+    try:
+        lager = json.loads(fil.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        lager = {}
+    if not TMDB_TOKEN:
+        print("TMDB: ingen nøkkel, hopper over")
+        return {}
+    idag = datetime.date.today()
+    oppslag = 0
+    for p in alle:
+        if set(p.get("g") or []) & set(HOPP_OVER) or re.search(r"kanalpause", p["t"], re.I):
+            continue
+        n = f"{p['ty']}|{enkel(p['t'])}|{p.get('y', '') if p['ty'] == 'F' else ''}"
+        rad = lager.get(n)
+        gammel = rad and (idag - datetime.date.fromisoformat(rad["d"])).days
+        # Nytt oppslag: aldri sett, ikke funnet for over 30 dager siden, eller strømming eldre enn 7 dager
+        if rad is None or (rad.get("tm") is None and gammel > 30) or (rad.get("tm") and gammel > 7):
+            if oppslag >= MAKS_OPPSLAG:
+                continue
+            ny = slaa_opp(p)
+            ny["d"] = idag.isoformat()
+            lager[n] = rad = ny
+            oppslag += 1
+            time.sleep(0.03)
+        if rad.get("tm"):
+            p["tm"] = rad["tm"]
+    fil.write_text(json.dumps(lager, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    strom = {}
+    for rad in lager.values():
+        if rad.get("tm") and rad.get("p"):
+            strom[rad["tm"]] = rad["p"]
+    funnet = sum(1 for p in alle if p.get("tm"))
+    print(f"TMDB: {oppslag} nye oppslag, {funnet} av {len(alle)} programmer gjenkjent")
+    return strom
+
+
 def main():
     DATA.mkdir(exist_ok=True)
     idag = datetime.datetime.now(OSLO).date()
@@ -206,6 +318,7 @@ def main():
 
     if sum(1 for p in alle) < 200:
         raise SystemExit("For lite data hentet – beholder de gamle filene.")
+    strom = merk_tmdb(alle)
     print("Historikk:", merk_reprise(alle), "episoder og filmer husket.",
           sum(1 for p in alle if p.get("rp")), "reprise i programmet.")
 
@@ -229,7 +342,7 @@ def main():
     for p in alle:
         if tv_dag(p["s"]) + ".json" not in behold:
             continue
-        rad = {x: p[x] for x in ("k", "s", "e", "t", "ty", "se", "ep", "id", "o", "rp", "dl", "l", "lp", "n") if x in p}
+        rad = {x: p[x] for x in ("k", "s", "e", "t", "ty", "se", "ep", "id", "o", "rp", "dl", "l", "lp", "n", "tm") if x in p}
         rad["g"] = p["g"][:3]
         indeks.append(rad)
     oppdatert = datetime.datetime.now(OSLO).isoformat(timespec="minutes")
@@ -238,6 +351,7 @@ def main():
         "dager": sorted(d[:-5] for d in behold),
         "kanaler": {k: {"navn": v[0], "land": v[1]} for k, v in KANALER.items()},
         "programmer": indeks,
+        "strom": {tm: p for tm, p in strom.items() if any(r.get("tm") == tm for r in indeks)},
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("Ferdig:", len(alle), "programmer,", len(behold), "dager. Oppdatert", oppdatert)
 
