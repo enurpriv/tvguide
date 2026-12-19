@@ -1,0 +1,30 @@
+# Henter TV-programmet for de neste 14 dagene og lagrer det i data/-mappen,
+# som nettsiden leser. Kjører hver natt, og med en gang når hent_tv.py endres.
+name: Hent TV-program
+on:
+  schedule:
+    - cron: "15 3 * * *"   # UTC (= ca. kl. 04–05 norsk tid)
+  push:
+    paths: ["hent_tv.py", ".github/workflows/hent-tv.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: tvdata
+jobs:
+  hent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Hent TV-program
+        run: python hent_tv.py
+      - name: Lagre nye data
+        run: |
+          git config user.name "tvguide-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data
+          git diff --cached --quiet && exit 0
+          git commit -m "Oppdatert TV-program"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
