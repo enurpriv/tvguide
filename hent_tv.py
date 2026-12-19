@@ -11,7 +11,7 @@ Filer som lages (nettsiden index.html leser dem):
   data/indeks.json      kort liste over alle programmer i alle dager,
                         brukes til søk og stjernemerking
 Kjøres hver natt av GitHub (se .github/workflows/hent-tv.yml)."""
-import json, time, datetime, pathlib, urllib.request, urllib.error
+import json, re, time, datetime, pathlib, urllib.request, urllib.error
 from zoneinfo import ZoneInfo
 
 OSLO = ZoneInfo("Europe/Oslo")
@@ -34,6 +34,10 @@ KANALER = {
     "svt2":    ("SVT2",    "se", 204, "svt2"),
     "tv4":     ("TV4",     "se", 205, "tv4"),
 }
+
+
+# Episodenavn som ikke sier noe («Avsnitt 3», «2026-12-20 07:58») tas ikke med
+TOMT_NAVN = re.compile(r"^(\d{4}-\d\d-\d\d.*|(avsnitt|episode|episod|del|part)\s*\d+|\d+)$", re.I)
 
 
 def hent(url):
@@ -86,7 +90,7 @@ def fra_rikstv(p, kode):
         "g": p.get("genres") or [],
         "d": kort(p.get("description") or p.get("synopsis")),
     }
-    if navn and navn != tittel:
+    if navn and navn != tittel and not TOMT_NAVN.match(navn):
         ut["n"] = navn
     for felt, nokkel in (("season", "se"), ("episode", "ep"), ("episodeCount", "ea"),
                          ("productionYear", "y"), ("productionCountry", "c"),
@@ -132,7 +136,7 @@ def fra_tvnu(p, kode):
 
 def merk_fra_tvnu(programmer, tvnu):
     """Setter reprise (rp) og direkte (dl) ut fra tv.nu, når starttiden stemmer."""
-    etter_tid = {}
+    etter_tid, funnet = {}, 0
     for p in tvnu:
         b = p.get("broadcast") or {}
         if b.get("startTime"):
@@ -145,10 +149,12 @@ def merk_fra_tvnu(programmer, tvnu):
                 break
         if not treff:
             continue
+        funnet += 1
         if treff.get("isRerun"):
             p["rp"] = 1
         if treff.get("isLive"):
             p["dl"] = 1
+    return funnet
 
 
 def main():
@@ -168,6 +174,7 @@ def main():
                 j = hent(f"https://web-api.tv.nu/channels/{tvnu_id}/schedule?date={dato}&fullDay=true")
                 nu = ((j or {}).get("data") or {}).get("broadcasts") or []
                 tvnu += nu
+                time.sleep(0.4)
             liste = []
             for p in rikstv:
                 try:
@@ -181,10 +188,11 @@ def main():
                 dager_med += 1
             for p in liste:
                 programmer[p["s"]] = p
-            print(f"  {navn} {dato}: {len(liste)}", flush=True)
+            print(f"  {navn} {dato}: {len(liste)} fra RiksTV, {len(nu)} fra tv.nu", flush=True)
             time.sleep(0.15)
         liste = sorted(programmer.values(), key=lambda p: p["s"])
-        merk_fra_tvnu(liste, tvnu)
+        merket = merk_fra_tvnu(liste, tvnu)
+        print(f"  {navn}: {merket} av {len(liste)} programmer fant igjen i tv.nu")
         # Fjern overlapp: et program slutter senest når det neste begynner
         for a, b in zip(liste, liste[1:]):
             if a["e"] > b["s"]:
