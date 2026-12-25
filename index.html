@@ -36,6 +36,23 @@ header{position:sticky;top:0;z-index:20;background:rgba(11,16,32,.82);backdrop-f
 .ikonknapp{width:44px;height:44px;border-radius:12px;border:1px solid var(--linje);background:var(--kort);display:grid;place-items:center;font-size:20px}
 .ikonknapp:hover{background:var(--kort2)}
 
+.hjelpknapp{width:44px;height:44px;border-radius:50%;border:0;background:var(--gull);color:#241a00;font-weight:900;font-size:22px;display:grid;place-items:center;box-shadow:0 4px 14px #ffc83d55;flex:none}
+.hjelpknapp:hover{filter:brightness(1.08)}
+
+/* ---------- Hjelpevinduet ---------- */
+.hjelp .dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px 0}
+.hjelp .dh h3{margin:0;font-size:24px}
+.hjelp .dh .lukk{position:static;flex:none}
+.hfaner{display:flex;gap:6px;padding:12px 18px 2px;overflow-x:auto}
+.hfaner button{flex:none;border:1px solid var(--linje);background:var(--kort);border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
+.hfaner button[aria-selected=true]{background:var(--gull);border-color:var(--gull);color:#241a00}
+.hp{padding:6px 18px 16px;max-height:min(62vh,600px);overflow-y:auto}
+.hp h4{margin:16px 0 4px;font-size:16px}
+.hp p,.hp li{margin:0 0 8px;color:#d7dcea}
+.hp ol,.hp ul{padding-left:22px;margin:0 0 8px}
+.hp .merke{margin-left:0}
+.sig{margin:0;padding:10px 18px 16px;border-top:1px solid var(--linje);text-align:right;font-weight:600;color:var(--demp);letter-spacing:.02em;font-size:14px}
+
 /* ---------- Faner nederst ---------- */
 nav.faner{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(14,20,36,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--linje);padding-bottom:env(safe-area-inset-bottom)}
 nav.faner .rad{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
@@ -200,6 +217,7 @@ dialog::backdrop{background:#05081299;backdrop-filter:blur(4px)}
   <div class="logo"><i>📺</i><span>TV-guiden</span></div>
   <div class="klokke" id="klokke">--:--</div>
   <button class="ikonknapp" id="innst-knapp" aria-label="Innstillinger">⚙️</button>
+  <button class="hjelpknapp" id="hjelp-knapp" aria-label="Hjelp og informasjon" title="Hjelp og informasjon">?</button>
 </div></header>
 
 <main id="main"><p class="tom">Henter TV-programmet …</p></main>
@@ -427,7 +445,7 @@ const kalNokkel = p => `${p.k}|${norm(p.t)}|${p.se || ""}|${p.ep || ""}|${norm(p
 const gTid = m => new Date(m * 60000).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
 function googleLenke(p) {
   const tittel = p.t + (seEp(p) ? ` (${seEp(p)})` : "") + " – " + kanalNavn(p.k);
-  const tekst = (p.n ? p.n + "\n" : "") + (p.d || "") + "\n\nFra TV-guiden: https://enurpriv.github.io/tvguide/";
+  const tekst = (p.n ? p.n + "\n" : "") + (p.d || "") + "\n\nFra TV-guiden: " + location.origin + location.pathname;
   const q = new URLSearchParams({action: "TEMPLATE", text: tittel, dates: gTid(p.s) + "/" + gTid(p.e), details: tekst, location: kanalNavn(p.k)});
   return "https://calendar.google.com/calendar/render?" + q;
 }
@@ -524,7 +542,7 @@ function visNa() {
       ${neste.map(p => `<div class="neste" data-k="${k}" data-s="${p.s}"><b>${kl(p.s)}</b><span>${esc(p.t)}${stjerneFor(p) ? " ⭐" : ""}</span></div>`).join("")}
     </div>`;
   }
-  h += `</div><p class="lead" style="margin-top:16px">Oppdatert ${esc(new Date(IDX.oppdatert).toLocaleString("nb-NO", {timeZone: "Europe/Oslo", dateStyle: "long", timeStyle: "short"}))}. Programmet hentes på nytt hver natt.</p>`;
+  h += `</div><p class="lead" style="margin-top:16px">${esc(versjonTekst())}. Programmet hentes på nytt hver natt.</p>`;
   $("#main").innerHTML = h;
   if (!DAG[dag]) hentDag(dag).then(() => fane === "na" && visNa());
 }
@@ -732,6 +750,121 @@ async function visProgram(k, s) {
 }
 
 // =========================================================================
+//   VERSJON OG HJELP
+// =========================================================================
+const VERSJON = "1.0";   // økes ved hver endring som legges ut
+function versjonTekst() {
+  const hentet = IDX && IDX.oppdatert ? new Date(IDX.oppdatert) : null;
+  const md = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
+  const [, m, d] = hentet ? isoDato(hentet.getTime()).split("-").map(Number) : [];
+  const tid = hentet ? `${d}. ${md[m - 1]} kl. ${F_KL.format(hentet)}` : "ukjent";
+  return `Versjon ${VERSJON} · TV-program hentet ${tid}`;
+}
+const HJELP = [
+  ["start", "Kom i gang", `
+    <p>TV-guiden viser TV-programmet for <b>12 kanaler</b> de neste to ukene: NRK1, NRK2, NRK3, TV 2, TV3, TVNorge, FEM, REX og VOX fra Norge, og SVT1, SVT2 og TV4 fra Sverige. Programmet hentes på nytt hver natt, så flyttede og nye sendinger blir rettet av seg selv.</p>
+    <h4>Fem faner nederst</h4>
+    <ul>
+      <li><b>⏱️ Nå</b>: kveldens tips og hva som går nå og etterpå på hver kanal.</li>
+      <li><b>📺 Kanaler</b>: hele programmet dag for dag, for alle kanaler eller én kanal.</li>
+      <li><b>🎭 Kategorier</b>: for eksempel alle krimserier eller alle filmer en bestemt dag.</li>
+      <li><b>⭐ Mine</b>: programmene du har stjernemerket, og hva som er nytt for dem.</li>
+      <li><b>🔍 Søk</b>: finn et program, en film eller en skuespiller på alle kanaler og alle dager.</li>
+    </ul>
+    <h4>Trykk på et program</h4>
+    <p>Trykker du på et program hvor som helst i appen, åpnes et vindu med beskrivelse, sesong og episode, sjanger, poeng, trailer, skuespillere og hvor det kan strømmes. Der stjernemerker du også programmet.</p>
+    <p>Klokka øverst viser norsk tid. Alle tider i appen er norsk tid.</p>`],
+  ["na", "Nå og kanaler", `
+    <h4>⏱️ Nå</h4>
+    <p><b>Kveldens tips</b> viser filmer og premierer som starter i kveld, med de best likte filmene først. Bla sidelengs for å se flere.</p>
+    <p><b>Nå og neste</b> har ett kort per kanal: hva som går nå, en stripe som viser hvor langt programmet har kommet, hvor mange minutter som er igjen, og de to neste programmene. Siden oppdateres av seg selv hvert halve minutt.</p>
+    <h4>📺 Kanaler</h4>
+    <ul>
+      <li>Velg <b>dag</b> øverst: i dag, i morgen og inntil to uker fram. En TV-dag går fra kl. 05 til kl. 05, så nattprogrammer hører til kvelden før.</li>
+      <li><b>Alle kanaler</b> viser én kolonne per kanal side om side. Bla sidelengs for flere kanaler.</li>
+      <li>Trykk på en <b>kanal</b> (eller på kanalnavnet over en kolonne) for å se bare den kanalen, med beskrivelser. Trykk igjen for å gå tilbake til alle.</li>
+      <li><b>🌙 Bare kveld</b> viser bare programmer fra kl. 18.</li>
+      <li>I dag vises bare det som ikke er ferdig. Det som går nå, er merket med gul strek.</li>
+    </ul>`],
+  ["kat", "Kategorier og søk", `
+    <h4>🎭 Kategorier</h4>
+    <p>Velg dag, og trykk på én eller flere kategorier: film, serier, krim, drama, komedie, spenning, reality, dokumentar, natur, sport, underholdning, livsstil, romantikk, musikk, nyheter og barn.</p>
+    <p>Velger du <b>flere</b>, vises programmer som passer <b>alle</b>. «Serier» + «Krim» gir krimserier, og «Film» + «Komedie» gir komedier. Trykk på en valgt kategori for å ta den bort, eller <b>✕ Fjern valg</b> for å starte på nytt.</p>
+    <p>Kategoriene kommer fra TV-kanalene selv, så noen programmer kan havne litt feil.</p>
+    <h4>🔍 Søk</h4>
+    <p>Skriv minst to bokstaver. Søket går gjennom titler og episodenavn på alle kanaler og alle dager, og viser treffene samlet per program med de neste sendingene.</p>`],
+  ["stjerner", "Stjerner", `
+    <p>Stjernemerk programmer du vil følge med på. Appen leter da gjennom alle kanaler og alle dager hver gang du åpner den.</p>
+    <h4>To nivåer</h4>
+    <ul>
+      <li><b>⭐ Overvåk</b>: programmet vises under Mine med neste sendinger og merker.</li>
+      <li><b>📅 Overvåk og kalender</b>: som over, og i tillegg får hver sending knappen <b>Legg i kalender</b>.</li>
+    </ul>
+    <p>Du bytter nivå eller fjerner stjernen i programvinduet eller under Mine.</p>
+    <h4>Merker du ser</h4>
+    <ul>
+      <li><span class="merke m-nytt">Nytt</span> ny sending siden sist du så på Mine. Den røde prikken på Mine-fanen teller dem.</li>
+      <li><span class="merke m-ny">Ny sesong</span> en høyere sesong enn den som sto på programmet da du stjernemerket.</li>
+      <li><span class="merke m-premiere">Premiere</span> / <span class="merke m-premiere">Sesongstart</span> første episode, ikke reprise.</li>
+      <li><span class="merke m-reprise">Reprise</span> episoden eller filmen er sendt før. Appen husker stadig mer, så merkingen blir bedre over tid.</li>
+      <li><span class="merke m-direkte">Direkte</span> og <span class="merke m-film">Film</span> sier seg selv.</li>
+    </ul>
+    <h4>Samme program, flere navn</h4>
+    <p>En stjerne kjenner igjen samme serie eller film på andre kanaler og under norsk, svensk eller engelsk tittel. Finner du det samme programmet under et navn appen ikke kjenner, åpner du det og velger <b>Samme som …</b> og stjernen du har fra før.</p>
+    <h4>Kalender</h4>
+    <p><b>📅 Legg i kalender</b> åpner Google Kalender med sendingen ferdig utfylt. Trykk Lagre der. <b>⬇️ Alle til kalender (.ics)</b> lager én fil med alle sendingene, som virker i kalenderen på iPhone og i Outlook.</p>
+    <p>Kalenderen flytter seg ikke av seg selv. Blir en sending flyttet eller tatt bort, viser Mine et oransje varsel med ny tid og en knapp for å legge den inn på nytt.</p>
+    <h4>Strømming og serie-status</h4>
+    <p>Under Mine står det hvor programmet kan strømmes i Norge. Kommer det på en ny tjeneste, får du merket <span class="merke m-nytt">Nytt</span>. For serier står det også om serien er avsluttet, fortsetter, eller når neste sesong ventes, når det ikke allerede står på TV-programmet.</p>
+    <p>Stjernene lagres bare i denne nettleseren. Bruker andre appen, har de sine egne stjerner.</p>`],
+  ["vindu", "Programvinduet", `
+    <p>Trykk på et program for å åpne vinduet. Der finner du:</p>
+    <ul>
+      <li><b>Tid, kanal og lengde</b>, sesong og episode, sjanger, år og land, aldersgrense.</li>
+      <li><b>IMDb</b> og <b>TMDB-poeng</b>. Ringen er grønn fra 70 %, gul fra 50 % og rød under.</li>
+      <li><b>Originaltittel</b> når den er annerledes enn den norske eller svenske.</li>
+      <li><b>🎬 Se trailer</b> spiller traileren i vinduet. Den stopper når du lukker vinduet.</li>
+      <li><b>Skuespillere</b> med bilde, og hvem som regisserte filmen eller skapte serien.</li>
+      <li><b>📺 Kan strømmes i Norge</b>: tjenester som har filmen eller serien i abonnementet.</li>
+      <li><b>▶️ Se i NRK TV</b> eller <b>TV 2 Play</b> når programmet ligger der.</li>
+      <li><b>📅 Legg denne i kalender</b> for én sending, uten å stjernemerke.</li>
+      <li><b>Flere sendinger</b> av samme program nederst.</li>
+    </ul>
+    <p>Trailer, poeng, skuespillere og strømming finnes bare for programmer filmdatabasen kjenner, omtrent halvparten. Norske og svenske programmer har ofte mindre informasjon.</p>`],
+  ["tips", "Innstillinger og tips", `
+    <h4>⚙️ Innstillinger</h4>
+    <ul>
+      <li><b>Skjul kanaler</b> du sjelden ser på: ta bort haken. Sett haken på igjen for å hente kanalen tilbake.</li>
+      <li><b>Vis kanaler fra</b> Norge, Sverige eller begge.</li>
+    </ul>
+    <p>Valgene lagres i denne nettleseren.</p>
+    <h4>Legg appen på Hjem-skjermen</h4>
+    <ul>
+      <li><b>Android (Chrome):</b> trykk menyen ⋮ og velg <b>Legg til på startsiden</b> eller <b>Installer app</b>.</li>
+      <li><b>iPhone og iPad (Safari):</b> trykk Del-knappen og velg <b>Legg til på Hjem-skjerm</b>.</li>
+    </ul>
+    <h4>Godt å vite</h4>
+    <ul>
+      <li>Kanalene legger ut programmet sitt ulikt langt fram. Dager med for lite program vises ikke ennå.</li>
+      <li>Ser noe gammelt ut, last siden på nytt.</li>
+      <li>Stjerner og valg følger ikke med til en annen telefon eller PC.</li>
+    </ul>
+    <h4>Kilder</h4>
+    <p>TV-programmet kommer fra RiksTV og NRK. Filmdatabase: denne appen bruker TMDB API, men er ikke godkjent eller sertifisert av TMDB (<a href="https://www.themoviedb.org" target="_blank" rel="noopener">themoviedb.org</a>). Strømmetjenester i Norge: JustWatch, via TMDB.</p>`]
+];
+function visHjelp(f = "start") {
+  const v = $("#vindu");
+  v.innerHTML = `<div class="ark hjelp">
+    <div class="dh"><h3>Om TV-guiden</h3><button class="lukk" data-lukk aria-label="Lukk">✕</button></div>
+    <div class="hfaner" role="tablist">${HJELP.map(([id, navn]) => `<button role="tab" data-hfane="${id}" aria-selected="${id === f}">${navn}</button>`).join("")}</div>
+    ${HJELP.map(([id, , tekst]) => `<div class="hp" data-hp="${id}" ${id === f ? "" : "hidden"}>${tekst}</div>`).join("")}
+    <p class="sig">Et Enur-program · ${esc(versjonTekst().replace(/^V/, "v"))}</p>
+  </div>`;
+  delete v.dataset.k; delete v.dataset.s;
+  if (!v.open) v.showModal();
+}
+
+// =========================================================================
 //   INNSTILLINGER
 // =========================================================================
 function visInnstillinger() {
@@ -770,6 +903,7 @@ document.addEventListener("click", e => {
   if (d.kat) { valgtKat = valgtKat.includes(d.kat) ? valgtKat.filter(x => x !== d.kat) : [...valgtKat, d.kat]; tegn(); return; }
   if (d.nullstill !== undefined) { valgtKat = []; tegn(); return; }
   if (d.lukk !== undefined) { $("#vindu").close(); return; }
+  if (d.hfane) { document.querySelectorAll("[data-hfane]").forEach(b => b.setAttribute("aria-selected", b.dataset.hfane === d.hfane)); document.querySelectorAll("[data-hp]").forEach(p => p.hidden = p.dataset.hp !== d.hfane); return; }
   if (d.trailer) {
     const b = $("#ark-bilde");
     b.classList.add("film");
@@ -795,6 +929,7 @@ document.addEventListener("change", e => {
   if (k) { M.skjult = e.target.checked ? M.skjult.filter(x => x !== k) : [...M.skjult, k]; lagre(); tegn(); }
 });
 $("#innst-knapp").addEventListener("click", visInnstillinger);
+$("#hjelp-knapp").addEventListener("click", () => IDX && visHjelp());
 // Stopp traileren når vinduet lukkes
 $("#vindu").addEventListener("close", () => $("#vindu").querySelectorAll("iframe").forEach(f => f.remove()));
 

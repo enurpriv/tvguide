@@ -25,6 +25,7 @@ TV-programmet for norske og svenske kanaler de neste 14 dagene, med stjernemerki
 - Serie-status for stjernemerkede serier: avsluttet, fortsetter, eller når neste sesong ventes
 - Skjul kanaler du ikke ser på
 - Kan installeres som app på mobilen
+- Gul «?» øverst til høyre med hjelp i faner om alle funksjonene, og signaturen «Et Enur-program» med versjon og når TV-programmet sist ble hentet
 
 Stjerner og valg lagres bare i nettleseren, så hver person har sine egne.
 
@@ -39,5 +40,8 @@ Stjerner og valg lagres bare i nettleseren, så hver person har sine egne.
 - Nøkkelen ligger hemmelig på GitHub som `TMDB_TOKEN` (Settings → Secrets and variables → Actions).
 - Denne appen bruker TMDB API, men er ikke godkjent eller sertifisert av TMDB.
 
+## Versjon
+**1.0** (25. desember 2026). Versjonen står i hjelpevinduet og nederst på Nå-fanen, sammen med når TV-programmet sist ble hentet. Den økes ved hver endring som legges ut.
+
 ## Status
-Laget 19. desember 2026. Filmdatabasen (TMDB) lagt til samme dag.
+Laget 19. desember 2026. Filmdatabasen (TMDB) lagt til samme dag. Standardpakken (versjon, hjelp, ingen GitHub-spor i appen) 25. desember 2026.
