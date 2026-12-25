@@ -1,0 +1,58 @@
+# Lager en ren delekopi av TV-guiden og laster den opp til Cloudflare.
+# Kjører når appen endres, og etter hver natts henting av TV-programmet.
+# Trenger to hemmeligheter i repoet: CLOUDFLARE_API_TOKEN og CLOUDFLARE_ACCOUNT_ID.
+name: Del på Cloudflare
+
+on:
+  push:
+    branches: [main]
+    paths: [index.html, manifest.json, sw.js, "icon-*.png", "data/**"]
+  workflow_run:
+    workflows: ["Hent TV-program"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: del-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  del:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Lag delekopi
+        run: |
+          mkdir -p dist/data
+          cp index.html manifest.json sw.js icon-192.png icon-512.png dist/
+          # Bare det appen leser: dagfiler, indeks og TMDB-info (ikke historikk eller TMDB-hurtiglager)
+          cp data/indeks.json data/tmdb-info.json dist/data/
+          cp data/2*-*-*.json dist/data/
+          # Stopp hvis det finnes spor av GitHub eller navn i selve appen
+          if grep -iwE "enurpriv|github|github\.io|runes?" dist/*.html dist/*.json dist/*.js; then
+            echo "Fant spor som ikke skal deles. Stopper."; exit 1
+          fi
+          # TV-dataene kan inneholde navnet Rune (skuespillere o.l.), så der sjekkes bare GitHub
+          if grep -ilE "enurpriv|github" dist/data/*.json; then
+            echo "Fant GitHub-spor i dataene. Stopper."; exit 1
+          fi
+          ls -la dist dist/data | head -40
+
+      - name: Last opp til Cloudflare
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Hemmelighetene for Cloudflare er ikke lagt inn ennå. Hopper over opplasting."
+            exit 0
+          fi
+          npx --yes wrangler@4 deploy --assets=dist --name=tvguide --compatibility-date=2026-12-01

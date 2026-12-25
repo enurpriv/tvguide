@@ -40,8 +40,11 @@ Stjerner og valg lagres bare i nettleseren, så hver person har sine egne.
 - Nøkkelen ligger hemmelig på GitHub som `TMDB_TOKEN` (Settings → Secrets and variables → Actions).
 - Denne appen bruker TMDB API, men er ikke godkjent eller sertifisert av TMDB.
 
+## Deling
+Egen delekopi uten spor av GitHub: **https://tvguide.enurr.workers.dev**. Den oppdateres av seg selv når appen endres og etter hver natts henting (`.github/workflows/del-cloudflare.yml`). Bare appen og TV-dataene følger med. Stjerner og valg ligger i hver persons nettleser.
+
 ## Versjon
 **1.0** (25. desember 2026). Versjonen står i hjelpevinduet og nederst på Nå-fanen, sammen med når TV-programmet sist ble hentet. Den økes ved hver endring som legges ut.
 
 ## Status
-Laget 19. desember 2026. Filmdatabasen (TMDB) lagt til samme dag. Standardpakken (versjon, hjelp, ingen GitHub-spor i appen) 25. desember 2026.
+Laget 19. desember 2026. Filmdatabasen (TMDB) lagt til samme dag. Standardpakken (versjon, hjelp, ingen GitHub-spor i appen, automatisk delekopi på Cloudflare) 25. desember 2026.
