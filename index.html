@@ -47,11 +47,41 @@ header{position:sticky;top:0;z-index:20;background:rgba(11,16,32,.82);backdrop-f
 .hfaner button{flex:none;border:1px solid var(--linje);background:var(--kort);border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
 .hfaner button[aria-selected=true]{background:var(--gull);border-color:var(--gull);color:#241a00}
 .hp{padding:6px 18px 16px;max-height:min(62vh,600px);overflow-y:auto}
-.hp h4{margin:16px 0 4px;font-size:16px}
+.hp h4,.ark .hp h3{margin:16px 0 4px;font-size:16px}
 .hp p,.hp li{margin:0 0 8px;color:#d7dcea}
 .hp ol,.hp ul{padding-left:22px;margin:0 0 8px}
 .hp .merke{margin-left:0}
 .sig{margin:0;padding:10px 18px 16px;border-top:1px solid var(--linje);text-align:right;font-weight:600;color:var(--demp);letter-spacing:.02em;font-size:14px}
+
+/* Bare innholdet ruller, så knappene nederst alltid er synlige */
+.ark.hjelp,.ark.tbark{display:flex;flex-direction:column;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px)}
+.ark.hjelp>*,.ark.tbark>*{flex:none}
+.ark.hjelp .hp{flex:0 1 auto;max-height:none}
+#tbKnapp{margin:10px 18px 12px;min-height:48px;border:0;border-radius:14px;background:#1f7a4a;color:#fff;font-weight:700}
+
+/* ---------- Tilbakemelding ---------- */
+.ark.tbark{padding-bottom:16px}
+.tbark .dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px 0}
+.tbark .dh .lukk{position:static;flex:none}
+.tbark .tbinn{flex:0 1 auto;overflow-y:auto;padding:4px 18px}
+.tbark [hidden]{display:none}
+.tbark p{margin:6px 0 8px}
+.tbark .liten{font-size:13.5px;color:var(--demp)}
+.tbark .tbepost{margin:2px 0 4px;color:var(--tekst)}
+.tbtyper{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
+.tbtyper label{border:2px solid var(--linje);border-radius:20px;padding:6px 12px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.tbtyper label:has(input:checked){background:#ffd23f;border-color:#ffd23f;color:#3a2a00;font-weight:700}
+.tbtyper input{margin:0}
+#tbTekst,#tbEpost{display:block;width:100%;font:inherit;font-size:16px;padding:10px;margin-top:4px;border-radius:12px;border:1px solid var(--linje);background:var(--kort);color:var(--tekst)}
+#tbTekst{min-height:90px;resize:vertical}
+.tbfelle{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+#tbStatus{min-height:1.4em}
+#tbStatus.feil{color:#ff9aa4;font-weight:600}
+.tbtakk{text-align:center;padding:14px 0 6px}
+.tbtakk .stor{font-size:2.6rem;margin:0}
+.tbvalg{display:flex;gap:10px;padding:8px 18px 0}
+.tbvalg button{flex:1;min-height:48px;border-radius:14px;border:1px solid var(--linje);background:var(--kort2);font-weight:700}
+.tbvalg #tbSend{background:var(--gull);border-color:var(--gull);color:#241a00}
 
 /* ---------- Faner nederst ---------- */
 nav.faner{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(14,20,36,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--linje);padding-bottom:env(safe-area-inset-bottom)}
@@ -231,6 +261,39 @@ dialog::backdrop{background:#05081299;backdrop-filter:blur(4px)}
 </div></nav>
 
 <dialog id="vindu"></dialog>
+
+<!-- Tilbakemelding -->
+<dialog id="tbVindu" aria-labelledby="tbTittel">
+  <div class="ark tbark">
+    <div class="dh"><h3 id="tbTittel">Gi tilbakemelding</h3><button class="lukk" id="tbLukk" aria-label="Lukk">✕</button></div>
+    <div class="tbinn">
+    <div id="tbSkjema">
+      <p>Har du funnet en feil, har du et forslag, eller er det noe du liker? Skriv det her, så kommer det fram til den som har laget appen.</p>
+      <div class="tbtyper" role="radiogroup" aria-label="Hva gjelder det?">
+        <label><input type="radio" name="tbType" value="feil"> 🐞 Feil</label>
+        <label><input type="radio" name="tbType" value="forslag" checked> 💡 Forslag</label>
+        <label><input type="radio" name="tbType" value="ros"> 👍 Ros</label>
+        <label><input type="radio" name="tbType" value="annet"> 💬 Annet</label>
+      </div>
+      <label for="tbTekst"><b>Din melding</b></label>
+      <textarea id="tbTekst" maxlength="4000" placeholder="Skriv så konkret du kan. Ved feil: hva gjorde du, og hva skjedde?"></textarea>
+      <p class="liten" id="tbTeller">0 av 4000 tegn</p>
+      <label for="tbEpost"><b>E-post</b> (frivillig, kan stå tomt)</label>
+      <p class="liten tbepost"><b>Tilbakemeldingen fungerer like fint uten e-post.</b> Skriv den bare hvis du vil åpne for et svar. Det er ikke sikkert du får svar.</p>
+      <input type="email" id="tbEpost" maxlength="120" placeholder="navn@eksempel.no" autocomplete="email">
+      <div class="tbfelle" aria-hidden="true"><label>Nettside <input type="text" id="tbFelle" tabindex="-1" autocomplete="off"></label></div>
+      <p class="liten">Med meldingen følger programnavn, versjon, nettlesertype og land. Ikke skriv passord eller andre personlige opplysninger. Les mer under «Personvern» i hjelpen.</p>
+      <p id="tbStatus" role="status"></p>
+    </div>
+    <div id="tbTakk" class="tbtakk" hidden>
+      <p class="stor">🙏</p>
+      <h3>Takk! Meldingen er sendt.</h3>
+      <p>Den blir lest. Skrev du e-post, kan det hende du får svar, men det er ikke sikkert.</p>
+    </div>
+    </div>
+    <div class="tbvalg"><button id="tbAvbryt">Avbryt</button><button id="tbSend">Send</button></div>
+  </div>
+</dialog>
 
 <script>
 "use strict";
@@ -752,7 +815,7 @@ async function visProgram(k, s) {
 // =========================================================================
 //   VERSJON OG HJELP
 // =========================================================================
-const VERSJON = "1.1";   // økes ved hver endring som legges ut
+const VERSJON = "1.2";   // økes ved hver endring som legges ut
 function versjonTekst() {
   const hentet = IDX && IDX.oppdatert ? new Date(IDX.oppdatert) : null;
   const md = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
@@ -850,7 +913,19 @@ const HJELP = [
       <li>Stjerner og valg følger ikke med til en annen telefon eller PC.</li>
     </ul>
     <h4>Kilder</h4>
-    <p>TV-programmet kommer fra RiksTV og NRK. Filmdatabase: denne appen bruker TMDB API, men er ikke godkjent eller sertifisert av TMDB (<a href="https://www.themoviedb.org" target="_blank" rel="noopener">themoviedb.org</a>). Strømmetjenester i Norge: JustWatch, via TMDB.</p>`]
+    <p>TV-programmet kommer fra RiksTV og NRK. Filmdatabase: denne appen bruker TMDB API, men er ikke godkjent eller sertifisert av TMDB (<a href="https://www.themoviedb.org" target="_blank" rel="noopener">themoviedb.org</a>). Strømmetjenester i Norge: JustWatch, via TMDB.</p>`],
+  ["personvern", "Personvern", `
+    <p><b>Vi henter ikke inn opplysninger som kan knyttes til deg som person.</b> Eneste unntak er det du selv velger å skrive i en tilbakemelding.</p>
+    <h4>Det som blir på din enhet</h4>
+    <p>Stjerner, skjulte kanaler og andre valg lagres bare i nettleseren din. Ingen andre ser det.</p>
+    <h4>Bilder og trailere</h4>
+    <p>Bildene hentes fra RiksTV og filmdatabasen TMDB. Da får de IP-adressen din, slik et nettsted alltid gjør når det sender noe til deg. Trykker du på en trailer, spilles den fra YouTube, og da gjelder YouTubes egne regler.</p>
+    <!-- telling-hjelp -->
+    <h4>Hvis du sender en tilbakemelding</h4>
+    <p>Da får vi det du skriver, sammen med programnavn, versjon, nettlesertype og land. Meldingene lagres hos en amerikansk nettjeneste.</p>
+    <p><b>E-post er frivillig.</b> Tilbakemeldinger fungerer like fint uten. Skriv den bare hvis du vil åpne for et svar, men det er ikke sikkert du får det. Adressen knyttes kun til den ene tilbakemeldingen, og blir ikke samlet eller brukt på noen annen måte.</p>
+    <h4>Slik er det i dag</h4>
+    <p>Appen har ingen reklame og ingen innlogging, og det bruker ikke informasjonskapsler (cookies). Hvis noe av dette endrer seg, står det her.</p>`]
 ];
 function visHjelp(f = "start") {
   const v = $("#vindu");
@@ -858,11 +933,46 @@ function visHjelp(f = "start") {
     <div class="dh"><h3>Om TV-guiden</h3><button class="lukk" data-lukk aria-label="Lukk">✕</button></div>
     <div class="hfaner" role="tablist">${HJELP.map(([id, navn]) => `<button role="tab" data-hfane="${id}" aria-selected="${id === f}">${navn}</button>`).join("")}</div>
     ${HJELP.map(([id, , tekst]) => `<div class="hp" data-hp="${id}" ${id === f ? "" : "hidden"}>${tekst}</div>`).join("")}
-    <!-- telling-hjelp --><p class="sig">Et Enur-program · ${esc(versjonTekst().replace(/^V/, "v"))}</p>
+    <button id="tbKnapp" title="Meld fra om feil, forslag eller ros">💬 Gi tilbakemelding</button>
+    <p class="sig" id="sig">Et Enur-program · ${esc(versjonTekst().replace(/^V/, "v"))}</p>
   </div>`;
   delete v.dataset.k; delete v.dataset.s;
+  $("#tbKnapp").addEventListener("click", () => { v.close(); aapneTilbake(); });
   if (!v.open) v.showModal();
 }
+
+// =========================================================================
+//   TILBAKEMELDING
+// =========================================================================
+const TB_ADRESSE = "https://tilbakemelding.enurr.workers.dev/send";
+function aapneTilbake() {
+  $("#tbSkjema").hidden = false; $("#tbTakk").hidden = true; $("#tbSend").hidden = false;
+  $("#tbAvbryt").textContent = "Avbryt"; $("#tbStatus").textContent = ""; $("#tbStatus").className = "";
+  $("#tbSend").disabled = false; $("#tbVindu").showModal(); $("#tbTekst").focus();
+}
+$("#tbLukk").onclick = $("#tbAvbryt").onclick = () => $("#tbVindu").close();
+$("#tbTekst").oninput = () => { $("#tbTeller").textContent = $("#tbTekst").value.length + " av 4000 tegn"; };
+$("#tbSend").onclick = async () => {
+  const st = $("#tbStatus"), tekst = $("#tbTekst").value.trim(), epost = $("#tbEpost").value.trim();
+  st.className = "feil";
+  if (tekst.length < 5) { st.textContent = "Skriv litt mer før du sender."; $("#tbTekst").focus(); return; }
+  if (epost && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost)) { st.textContent = "E-postadressen ser ikke riktig ut. Rett den, eller la feltet stå tomt."; return; }
+  st.className = ""; st.textContent = "Sender …"; $("#tbSend").disabled = true;
+  const type = (document.querySelector('input[name="tbType"]:checked') || {}).value || "annet";
+  try {
+    const svar = await fetch(TB_ADRESSE, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ program: "TV-guiden", versjon: VERSJON, type, tekst, epost,
+                             nettleser: navigator.userAgent.slice(0, 200), nettside: $("#tbFelle").value }) });
+    const d = await svar.json().catch(() => ({}));
+    if (!svar.ok || !d.ok) throw new Error(d.feil || "Meldingen kom ikke fram.");
+    $("#tbTekst").value = ""; $("#tbEpost").value = ""; $("#tbTeller").textContent = "0 av 4000 tegn";
+    $("#tbSkjema").hidden = true; $("#tbTakk").hidden = false; $("#tbSend").hidden = true; $("#tbAvbryt").textContent = "Lukk";
+  } catch (e) {
+    st.className = "feil";
+    st.textContent = (e instanceof TypeError ? "Fikk ikke kontakt. Sjekk nettet og prøv igjen." : e.message) + " Teksten din er tatt vare på.";
+  } finally { $("#tbSend").disabled = false; }
+};
+$("#tbVindu").addEventListener("click", e => { if (e.target === $("#tbVindu")) $("#tbVindu").close(); });
 
 // =========================================================================
 //   INNSTILLINGER
