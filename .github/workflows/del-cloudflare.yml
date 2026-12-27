@@ -27,6 +27,8 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Kode for besøkstelling (Cloudflare Web Analytics). Den er ikke hemmelig, for den står åpent på siden. Tom = ingen telling.
+      TELLEKODE: "66200f4420ab4cc6a78a227aed3b01c2"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,6 +41,15 @@ jobs:
           # Bare det appen leser: dagfiler, indeks og TMDB-info (ikke historikk eller TMDB-hurtiglager)
           cp data/indeks.json data/tmdb-info.json dist/data/
           cp data/2*-*-*.json dist/data/
+          # Besøkstelling settes bare inn i delekopien, sammen med en linje i hjelpen
+          if [ -n "$TELLEKODE" ]; then
+            hjelp='<p class="sig">Besøk på denne siden telles med Cloudflare Web Analytics. Tellingen viser antall, land og type enhet, ikke hvem du er.</p>'
+            kode='<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='"'"'{"token": "'"$TELLEKODE"'"}'"'"'></script>'
+            sed -i "s|<!-- telling-hjelp -->|$hjelp|; s|<!-- telling-kode -->|$kode|" dist/index.html
+            if [ "$(grep -cE 'telles med Cloudflare|cloudflareinsights' dist/index.html)" != 2 ]; then
+              echo "Fikk ikke satt inn besøkstellingen. Stopper."; exit 1
+            fi
+          fi
           # Stopp hvis det finnes spor av GitHub eller navn i selve appen
           if grep -iwE "enurpriv|github|github\.io|runes?" dist/*.html dist/*.json dist/*.js; then
             echo "Fant spor som ikke skal deles. Stopper."; exit 1

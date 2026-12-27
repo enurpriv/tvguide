@@ -752,7 +752,7 @@ async function visProgram(k, s) {
 // =========================================================================
 //   VERSJON OG HJELP
 // =========================================================================
-const VERSJON = "1.0";   // økes ved hver endring som legges ut
+const VERSJON = "1.1";   // økes ved hver endring som legges ut
 function versjonTekst() {
   const hentet = IDX && IDX.oppdatert ? new Date(IDX.oppdatert) : null;
   const md = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
@@ -858,7 +858,7 @@ function visHjelp(f = "start") {
     <div class="dh"><h3>Om TV-guiden</h3><button class="lukk" data-lukk aria-label="Lukk">✕</button></div>
     <div class="hfaner" role="tablist">${HJELP.map(([id, navn]) => `<button role="tab" data-hfane="${id}" aria-selected="${id === f}">${navn}</button>`).join("")}</div>
     ${HJELP.map(([id, , tekst]) => `<div class="hp" data-hp="${id}" ${id === f ? "" : "hidden"}>${tekst}</div>`).join("")}
-    <p class="sig">Et Enur-program · ${esc(versjonTekst().replace(/^V/, "v"))}</p>
+    <!-- telling-hjelp --><p class="sig">Et Enur-program · ${esc(versjonTekst().replace(/^V/, "v"))}</p>
   </div>`;
   delete v.dataset.k; delete v.dataset.s;
   if (!v.open) v.showModal();
@@ -954,5 +954,6 @@ setInterval(() => { klokke(); if (fane === "na" && !$("#vindu").open) visNa(); }
 })();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
+<!-- telling-kode -->
 </body>
 </html>
