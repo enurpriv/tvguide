@@ -25,7 +25,8 @@ TV-programmet for norske og svenske kanaler de neste 14 dagene, med stjernemerki
 - Serie-status for stjernemerkede serier: avsluttet, fortsetter, eller når neste sesong ventes
 - Skjul kanaler du ikke ser på
 - Kan installeres som app på mobilen
-- Gul «?» øverst til høyre med hjelp i faner om alle funksjonene, og signaturen «Et Enur-program» med versjon og når TV-programmet sist ble hentet
+- Gul «?» øverst til høyre med hjelp i faner om alle funksjonene, og signaturen «Et Enur-program» med versjon og når TV-programmet sist ble hentet. Fanen «Personvern» sier hva som samles inn
+- 💬 *Gi tilbakemelding* nederst i «?»-vinduet: feil, forslag, ros eller annet, med frivillig e-post. Sendes til en egen mottaker og blir en sak i et privat repo
 
 Stjerner og valg lagres bare i nettleseren, så hver person har sine egne.
 
@@ -44,12 +45,12 @@ Stjerner og valg lagres bare i nettleseren, så hver person har sine egne.
 Egen delekopi uten spor av GitHub: **https://tvguide.enurr.workers.dev**. Den oppdateres av seg selv når appen endres og etter hver natts henting (`.github/workflows/del-cloudflare.yml`). Bare appen og TV-dataene følger med. Stjerner og valg ligger i hver persons nettleser.
 
 ## Versjon
-**1.0** (25. desember 2026). Versjonen står i hjelpevinduet og nederst på Nå-fanen, sammen med når TV-programmet sist ble hentet. Den økes ved hver endring som legges ut.
+**1.2** (27. desember 2026): knapp for tilbakemelding og hjelpefane «Personvern». Versjonen står i hjelpevinduet og nederst på Nå-fanen, sammen med når TV-programmet sist ble hentet. Den økes ved hver endring som legges ut.
 
 ## Status
 Laget 19. desember 2026. Filmdatabasen (TMDB) lagt til samme dag. Standardpakken (versjon, hjelp, ingen GitHub-spor i appen, automatisk delekopi på Cloudflare) 25. desember 2026.
 
 ## Besøkstelling (fra versjon 1.1)
 Bare delekopien teller besøk, med Cloudflare Web Analytics (sidevisninger, land og type enhet, ikke hvem).
-Jobben `.github/workflows/del-cloudflare.yml` setter inn kodelinjen og en linje i hjelpen der `index.html` har merkene `telling-hjelp` og `telling-kode`.
+Jobben `.github/workflows/del-cloudflare.yml` setter inn kodelinjen og et avsnitt under «Personvern» i hjelpen der `index.html` har merkene `telling-hjelp` og `telling-kode`.
 Adressen på GitHub teller ingenting. Tom `TELLEKODE` i jobben slår tellingen av.

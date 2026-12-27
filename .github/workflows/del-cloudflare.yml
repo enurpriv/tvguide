@@ -41,9 +41,9 @@ jobs:
           # Bare det appen leser: dagfiler, indeks og TMDB-info (ikke historikk eller TMDB-hurtiglager)
           cp data/indeks.json data/tmdb-info.json dist/data/
           cp data/2*-*-*.json dist/data/
-          # Besøkstelling settes bare inn i delekopien, sammen med en linje i hjelpen
+          # Besøkstelling settes bare inn i delekopien, sammen med et avsnitt under «Personvern» i hjelpen
           if [ -n "$TELLEKODE" ]; then
-            hjelp='<p class="sig">Besøk på denne siden telles med Cloudflare Web Analytics. Tellingen viser antall, land og type enhet, ikke hvem du er.</p>'
+            hjelp='<h3>Det vi teller</h3><p>Besøk på denne siden telles med Cloudflare Web Analytics: antall besøk, land, nettleser, operativsystem, type enhet og hvilken side du kom fra. Vi ser ikke hvem du er.</p>'
             kode='<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='"'"'{"token": "'"$TELLEKODE"'"}'"'"'></script>'
             sed -i "s|<!-- telling-hjelp -->|$hjelp|; s|<!-- telling-kode -->|$kode|" dist/index.html
             if [ "$(grep -cE 'telles med Cloudflare|cloudflareinsights' dist/index.html)" != 2 ]; then
