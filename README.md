@@ -48,6 +48,8 @@ Egen delekopi uten spor av GitHub: **https://tvguide.enurr.workers.dev**. Den op
 **1.2** (27. desember 2026): knapp for tilbakemelding og hjelpefane «Personvern». Versjonen står i hjelpevinduet og nederst på Nå-fanen, sammen med når TV-programmet sist ble hentet. Den økes ved hver endring som legges ut.
 
 ## Status
+Versjon 1.5 (30.12.2026): ny hjelpefane «Hvem står bak?», med lenke til Enurs verksted.
+
 Versjon 1.4 (30.12.2026): «Hvem har laget dette?» nederst i hjelpefanen «Personvern».
 
 Versjon 1.3 (29.12.2026): 👍 tommel opp ved siden av tilbakemeldingsknappen under «?». Bare programnavnet sendes, og nettleseren husker at den er gitt.
