@@ -821,7 +821,7 @@ async function visProgram(k, s) {
 // =========================================================================
 //   VERSJON OG HJELP
 // =========================================================================
-const VERSJON = "1.3";   // økes ved hver endring som legges ut
+const VERSJON = "1.4";   // økes ved hver endring som legges ut
 function versjonTekst() {
   const hentet = IDX && IDX.oppdatert ? new Date(IDX.oppdatert) : null;
   const md = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
@@ -933,7 +933,9 @@ const HJELP = [
     <h4>Hvis du gir tommel opp</h4>
     <p>Da får vi vite at appen har fått én tommel opp til, og ingenting om hvem som ga den. Antallet lagres hos Cloudflare. Nettleseren din husker at du har trykket. Trykk en gang til for å ta tommelen tilbake.</p>
     <h4>Slik er det i dag</h4>
-    <p>Appen har ingen reklame og ingen innlogging, og det bruker ikke informasjonskapsler (cookies). Hvis noe av dette endrer seg, står det her.</p>`]
+    <p>Appen har ingen reklame og ingen innlogging, og det bruker ikke informasjonskapsler (cookies). Hvis noe av dette endrer seg, står det her.</p>
+    <h4>Hvem har laget dette?</h4>
+    <p>Dette er et hobbyprosjekt. Ideene er mine, og jeg bestemmer hvordan alt skal virke. Claude, en KI-assistent, tegner og skriver koden etter mine beskrivelser. Ingen programmer regnes som ferdige før jeg har prøvd dem og godkjent at de er blitt slik jeg vil ha dem.</p>`]
 ];
 function visHjelp(f = "start") {
   const v = $("#vindu");
