@@ -51,6 +51,7 @@ header{position:sticky;top:0;z-index:20;background:rgba(11,16,32,.82);backdrop-f
 .hp p,.hp li{margin:0 0 8px;color:#d7dcea}
 .hp ol,.hp ul{padding-left:22px;margin:0 0 8px}
 .hp .merke{margin-left:0}
+a.flere.flere{display:inline-block;margin:4px 0 8px;padding:12px 20px;border-radius:999px;background:#1f7a4c;color:#fff;font-weight:700;text-decoration:none}
 .sig{margin:0;padding:10px 18px 16px;border-top:1px solid var(--linje);text-align:right;font-weight:600;color:var(--demp);letter-spacing:.02em;font-size:14px}
 
 /* Bare innholdet ruller, så knappene nederst alltid er synlige */
@@ -821,7 +822,7 @@ async function visProgram(k, s) {
 // =========================================================================
 //   VERSJON OG HJELP
 // =========================================================================
-const VERSJON = "1.4";   // økes ved hver endring som legges ut
+const VERSJON = "1.5";   // økes ved hver endring som legges ut
 function versjonTekst() {
   const hentet = IDX && IDX.oppdatert ? new Date(IDX.oppdatert) : null;
   const md = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
@@ -933,9 +934,13 @@ const HJELP = [
     <h4>Hvis du gir tommel opp</h4>
     <p>Da får vi vite at appen har fått én tommel opp til, og ingenting om hvem som ga den. Antallet lagres hos Cloudflare. Nettleseren din husker at du har trykket. Trykk en gang til for å ta tommelen tilbake.</p>
     <h4>Slik er det i dag</h4>
-    <p>Appen har ingen reklame og ingen innlogging, og det bruker ikke informasjonskapsler (cookies). Hvis noe av dette endrer seg, står det her.</p>
+    <p>Appen har ingen reklame og ingen innlogging, og det bruker ikke informasjonskapsler (cookies). Hvis noe av dette endrer seg, står det her.</p>`],
+  ["bak", "Hvem står bak?", `
     <h4>Hvem har laget dette?</h4>
-    <p>Dette er et hobbyprosjekt. Ideene er mine, og jeg bestemmer hvordan alt skal virke. Claude, en KI-assistent, tegner og skriver koden etter mine beskrivelser. Ingen programmer regnes som ferdige før jeg har prøvd dem og godkjent at de er blitt slik jeg vil ha dem.</p>`]
+    <p>Dette er et hobbyprosjekt. Ideene er mine, og jeg bestemmer hvordan alt skal virke. Claude, en KI-assistent, tegner og skriver koden etter mine beskrivelser. Ingen programmer regnes som ferdige før jeg har prøvd dem og godkjent at de er blitt slik jeg vil ha dem.</p>
+    <h4>Liker du dette programmet?</h4>
+    <p>Da finner du kanskje flere du liker i Enurs verksted. Alt er gratis, og ingenting må installeres.</p>
+    <p><a class="flere" href="https://verksted.enurr.workers.dev/" target="_blank" rel="noopener">Se flere programmer</a></p>`]
 ];
 function visHjelp(f = "start") {
   const v = $("#vindu");
