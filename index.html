@@ -43,12 +43,13 @@ header{position:sticky;top:0;z-index:20;background:rgba(11,16,32,.82);backdrop-f
 .hjelp .dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px 0}
 .hjelp .dh h3{margin:0;font-size:24px}
 .hjelp .dh .lukk{position:static;flex:none}
-.hfaner{display:flex;gap:6px;padding:12px 18px 2px;overflow-x:auto}
-.hfaner button{flex:none;border:1px solid var(--linje);background:var(--kort);border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
+dialog:has(.hjelp){max-width:740px}
+.hfaner{display:flex;flex-wrap:wrap;gap:6px;padding:12px 18px 2px}
+.hfaner button{flex:none;min-height:40px;border:1px solid var(--linje);background:var(--kort);border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
 .hfaner button[aria-selected=true]{background:var(--gull);border-color:var(--gull);color:#241a00}
 .hp{padding:6px 18px 16px;max-height:min(62vh,600px);overflow-y:auto}
 .hp h4,.ark .hp h3{margin:16px 0 4px;font-size:16px}
-.hp p,.hp li{margin:0 0 8px;color:#d7dcea}
+.hp p,.hp li{margin:0 0 8px;color:#d7dcea;max-width:68ch}
 .hp ol,.hp ul{padding-left:22px;margin:0 0 8px}
 .hp .merke{margin-left:0}
 a.flere.flere{display:inline-block;margin:4px 0 8px;padding:12px 20px;border-radius:999px;background:#1f7a4c;color:#fff;font-weight:700;text-decoration:none}
@@ -58,6 +59,9 @@ a.flere.flere{display:inline-block;margin:4px 0 8px;padding:12px 20px;border-rad
 .ark.hjelp,.ark.tbark{display:flex;flex-direction:column;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px)}
 .ark.hjelp>*,.ark.tbark>*{flex:none}
 .ark.hjelp .hp{flex:0 1 auto;max-height:none}
+@media(max-width:480px){.hfaner{gap:5px;padding-left:14px;padding-right:14px}.hfaner button{padding-left:10px;padding-right:10px}}
+/* Lav skjerm, som en mobil på siden: hele vinduet ruller, så det blir plass til teksten */
+@media(max-height:500px){.ark.hjelp{overflow-y:auto}.ark.hjelp>.hp{flex:none;max-height:none}}
 #tbKnapp{margin:10px 18px 12px;min-height:48px;border:0;border-radius:14px;background:#1f7a4a;color:#fff;font-weight:700}
 
 /* ---------- Tilbakemelding ---------- */
@@ -822,7 +826,7 @@ async function visProgram(k, s) {
 // =========================================================================
 //   VERSJON OG HJELP
 // =========================================================================
-const VERSJON = "1.5";   // økes ved hver endring som legges ut
+const VERSJON = "1.6";   // økes ved hver endring som legges ut
 function versjonTekst() {
   const hentet = IDX && IDX.oppdatert ? new Date(IDX.oppdatert) : null;
   const md = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];

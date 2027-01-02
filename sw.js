@@ -1,6 +1,6 @@
 // Tjenestearbeider: gjør at TV-guiden kan installeres som app.
 // Henter alltid nyeste versjon fra nettet, og bruker en lagret kopi hvis nettet mangler.
-const LAGER = "tvguide-v1";
+const LAGER = "tvguide-v2";
 const FILER = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(LAGER).then(c => c.addAll(FILER)));
